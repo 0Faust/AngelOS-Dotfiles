@@ -1,4 +1,5 @@
 import QtQuick
+import qs.config
 import qs.services
 
 // serp-skin: text in the skin's font (Serp.font, mono by default), Serpantinum's weights
@@ -9,9 +10,10 @@ Text {
     property bool dim: false
     font.family: Serp.font
     font.pixelSize: Math.round(size)
-    font.weight: black ? Font.Black : bold ? Font.Bold : Font.Medium
+    font.weight: black ? Font.Black : bold ? Font.Bold : Font.Normal
+    font.hintingPreference: Font.PreferFullHinting
     color: dim ? Serp.subtext : Serp.text
-    renderType: Text.NativeRendering
+    renderType: Theme.zoomedFor(parent) ? Text.QtRendering : Text.NativeRendering
     elide: Text.ElideRight
     verticalAlignment: Text.AlignVCenter
 }

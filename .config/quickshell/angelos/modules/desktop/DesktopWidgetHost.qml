@@ -108,8 +108,21 @@ Item {
     property real keptH: 0
     readonly property real contentW: has ? content.implicitWidth : !face && faceTwin ? faceTwin.contentW : keptW
     readonly property real contentH: has ? content.implicitHeight : !face && faceTwin ? faceTwin.contentH : keptH
-    // the macOS card's fixed size and the content's scale in it (DesktopWidgets.macCard)
-    readonly property var card: mac ? DesktopWidgets.macCard(size, contentW, contentH, !info || !info.plugin) : null
+    // the macOS card's fixed size and the content's scale in it (DesktopWidgets.macCard).
+    // serp-skin: Serp widgets already scale themselves via px(), so keep scale = 1 (never stretch NativeRendering text).
+    readonly property var card: {
+        if (!mac)
+            return null;
+        const c = DesktopWidgets.macCard(size, contentW, contentH, !info || !info.plugin);
+        if (!serpWidget)
+            return c;
+        const pad = DesktopWidgets.macPad * 2;
+        return {
+            "w": Math.max(c.w, DesktopWidgets.fit(Math.ceil(contentW + pad))),
+            "h": Math.max(c.h, DesktopWidgets.fit(Math.ceil(contentH + pad))),
+            "scale": 1
+        };
+    }
 
     function clampX(v) {
         return Math.max(0, Math.min(area.width - width, v));

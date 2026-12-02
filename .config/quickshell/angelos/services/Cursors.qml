@@ -49,8 +49,8 @@ Singleton {
     readonly property bool macInstalled: catalog.some(e => e.theme === "macOS" && e.installed)
     readonly property string macTheme: Config.mac.pixelCursor && other.includes("angelOS-MacPixel") ? "angelOS-MacPixel" : macInstalled ? "macOS" : "capitaine-cursors"
     readonly property bool macCursor: (GoldenGate.on || serpArrow) && !hellOn && (serpArrow || macInstalled || other.includes(macTheme))  // serp-skin
-    // serp-skin: the skin's own arrow while it is on, as Golden Gate's
-    readonly property bool serpArrow: Serp.on && other.includes("angelOS-Serp")
+    // serp-skin: keep the user's chosen crisp cursor instead of forcing soft angelOS-Serp
+    readonly property bool serpArrow: false
     readonly property string skinArrow: serpArrow ? "angelOS-Serp" : macTheme
     // angelOS Glitter is one of heaven's things (services/Heaven): until it is earned the
     // pick stays, angelOS Pixel is worn instead
