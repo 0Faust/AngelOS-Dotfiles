@@ -238,6 +238,8 @@ Singleton {
     }
     // a window covers the whole screen on its active workspace (a game, a video)
     function fullscreenOn(name) {
+        if (DeskMenu.isDesktopPeek(name))
+            return false;
         const s = screenByName(name);
         const ws = Niri.activeWorkspace(name);
         if (!s || !ws || ws.active_window_id === null || ws.active_window_id === undefined)

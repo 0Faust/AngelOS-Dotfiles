@@ -916,9 +916,25 @@ Singleton {
     // back too); an older one answers Err, and stock niri has none — there they are minimized
     // and, again, back — only the ones it hid (a window minimized by hand before stays down), as
     // on Windows
+    property var desktopPeek: ({})
+    function isDesktopPeek(screen) {
+        return !!(screen && desktopPeek[screen]) || !!desktopPeek[""];
+    }
+    function clearDesktopPeek() {
+        if (Object.keys(desktopPeek).length)
+            desktopPeek = ({});
+    }
+    Connections {
+        target: Niri
+        function onFocusedWindowIdChanged() {
+            if (Niri.focusedWindowId >= 0)
+                root.clearDesktopPeek();
+        }
+    }
     function showDesktop(screen) {
         if (!Niri.nativeMinimize)
             return minimizeDesk(screen);
+        const scr = screen || Niri.focusedOutput || "";
         Niri.request({
             "Action": {
                 "ShowDesktop": {
@@ -926,8 +942,16 @@ Singleton {
                 }
             }
         }, (ok, err) => {
-            if (err)
+            if (err) {
                 minimizeDesk(screen);
+            } else {
+                const m = Object.assign({}, root.desktopPeek);
+                if (m[scr])
+                    delete m[scr];
+                else
+                    m[scr] = true;
+                root.desktopPeek = m;
+            }
         }, true);
     }
     property var deskHidden: ({})
