@@ -415,7 +415,8 @@ case "$1" in
     [ "${cg##*/}" = "$UNIT" ] || exit 0
     for p in $(cat "$cg/cgroup.procs" 2>/dev/null); do
       [ "$p" = "$$" ] && continue
-      cmd="$(tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null)" || continue
+      [ -r "/proc/$p/cmdline" ] || continue
+      cmd="$({ tr '\0' ' ' < "/proc/$p/cmdline"; } 2>/dev/null)" || continue
       # the shell's own long-running helpers (night light, the sleep watch and its
       # inhibitor, the guard, usb-watch's udevadm, a notification's buttons waited on — the one
       # who asked is gone with the shell; instant replay and the timelapse: left running, the

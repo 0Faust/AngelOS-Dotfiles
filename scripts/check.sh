@@ -33,11 +33,44 @@ search() {
   local regex="$1"; shift
   if command -v rg >/dev/null 2>&1; then
     # .git is a file in a git worktree ("gitdir: /home/…"), a folder otherwise
-    rg -n --hidden -g '!.git/**' -g '!.git' -g '!*.png' -g '!*.jpg' -g '!*.jpeg' -g '!*.webp' -g '!*.gif' \
-       -g '!*.ttf' -g '!*.otb' -g '!*.svg' -g '!*.cache' "$@" -- "$regex" "$ROOT"
+    # Run from $ROOT so relative -g '!path/to/file' globs work regardless of caller CWD.
+    (cd "$ROOT" && rg -n --hidden -g '!.git/**' -g '!.git' -g '!*.png' -g '!*.jpg' -g '!*.jpeg' -g '!*.webp' -g '!*.gif' \
+       -g '!*.ttf' -g '!*.otb' -g '!*.svg' -g '!*.cache' "$@" -- "$regex" .)
   else
-    grep -rInE --exclude-dir=.git --exclude=.git --exclude='*.png' --exclude='*.jpg' --exclude='*.gif' \
-         --exclude='*.ttf' --exclude='*.otb' -- "$regex" "$ROOT"
+    local g_excludes=() f_excludes=() pat
+    while (($#)); do
+      if [[ "$1" == "-g" && $# -ge 2 ]]; then
+        pat="$2"; shift 2
+        if [[ "$pat" == '!'* ]]; then
+          pat="${pat#!}"
+          if [[ "$pat" == *'/**' ]]; then
+            g_excludes+=(--exclude-dir="${pat%/**}")
+          else
+            f_excludes+=("$pat")
+          fi
+        fi
+      else
+        shift
+      fi
+    done
+    local out line rel skip
+    out="$(grep -rInE --exclude-dir=.git --exclude=.git --exclude='*.png' --exclude='*.jpg' --exclude='*.gif' \
+         --exclude='*.ttf' --exclude='*.otb' "${g_excludes[@]}" -- "$regex" "$ROOT" || true)"
+    local found=0
+    while IFS= read -r line; do
+      [[ -n "$line" ]] || continue
+      rel="${line#"$ROOT/"}"
+      rel="${rel%%:*}"
+      skip=0
+      for pat in "${f_excludes[@]}"; do
+        # shellcheck disable=SC2053
+        [[ "$rel" == $pat ]] && { skip=1; break; }
+      done
+      ((skip)) && continue
+      printf '%s\n' "$line"
+      found=1
+    done <<<"$out"
+    ((found))
   fi
 }
 

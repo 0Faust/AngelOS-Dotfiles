@@ -39,9 +39,20 @@ Item {
     // A flag, not a look at root.layout: reading a function off a page being torn down is what
     // warned "QQmlVMEMetaObject: … invalid context" each time Settings closed)
     property bool gone: false
-    Component.onDestruction: gone = true
+    Component.onDestruction: {
+        gone = true;
+        for (const c of watched) {
+            if (!c)
+                continue;
+            try {
+                c.heightChanged.disconnect(root.later);
+                c.visibleChanged.disconnect(root.later);
+            } catch (e) {}
+        }
+        watched = [];
+    }
     function later() {
-        if (!gone)
+        if (typeof root !== "undefined" && root && !root.gone)
             Qt.callLater(root.layout);
     }
     function layout() {

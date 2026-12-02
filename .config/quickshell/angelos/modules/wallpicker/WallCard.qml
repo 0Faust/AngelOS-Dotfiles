@@ -69,12 +69,15 @@ Item {
             anchors.left: parent.left
             anchors.bottom: parent.bottom
             anchors.margins: card.u * 2
-            width: markText.implicitWidth + card.u * 3
+            width: Math.min(markText.implicitWidth + card.u * 3, parent.width - card.u * 4)
             height: markText.implicitHeight + card.u
             color: Qt.alpha(Theme.face, 0.85)
             PxText {
                 id: markText
                 anchors.centerIn: parent
+                width: Math.min(implicitWidth, parent.width - card.u * 2)
+                horizontalAlignment: Text.AlignHCenter
+                elide: Text.ElideRight
                 kind: "tiny"
                 text: markBox.marks
             }

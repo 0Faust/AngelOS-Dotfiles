@@ -340,6 +340,9 @@ Item {
         anchors.top: pic.bottom
         anchors.topMargin: Theme.u * 2
         anchors.horizontalCenter: parent.horizontalCenter
+        width: parent.width - Theme.u * 6
+        horizontalAlignment: Text.AlignHCenter
+        elide: Text.ElideRight
         text: (root.checked ? "♡ " : "") + (root.names[root.skin] || [root.skin])[0]
         font.bold: true
     }

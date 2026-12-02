@@ -61,7 +61,7 @@ Item {
         model: layer.modelData.frames
         Image {
             required property string modelData
-            source: wall.dir ? "file://" + wall.dir + "/logical/" + modelData : ""  // no folder while a transition hides the scene
+            source: wall && wall.dir ? "file://" + wall.dir + "/logical/" + modelData : ""  // no folder while a transition hides the scene
             smooth: false
             mipmap: false
             visible: false
@@ -74,10 +74,10 @@ Item {
     // loaded only while the night shows: by day they held a second copy of every layer (03.11)
     Repeater {
         id: nightFrames
-        model: layer.ownNight && wall.nightMix > 0 ? layer.modelData.frames : []
+        model: layer.ownNight && wall && wall.nightMix > 0 ? layer.modelData.frames : []
         Image {
             required property string modelData
-            source: wall.dir ? "file://" + wall.dir + "/logical/" + wall.nightInfo.layers + modelData : ""
+            source: wall && wall.dir && wall.nightInfo ? "file://" + wall.dir + "/logical/" + wall.nightInfo.layers + modelData : ""
             smooth: false
             mipmap: false
             visible: false
@@ -91,7 +91,7 @@ Item {
         model: layer.ownTwilight ? layer.modelData.frames : []
         Image {
             required property string modelData
-            source: wall.dir ? "file://" + wall.dir + "/logical/" + wall.twilightInfo.layers + modelData : ""
+            source: wall && wall.dir && wall.twilightInfo ? "file://" + wall.dir + "/logical/" + wall.twilightInfo.layers + modelData : ""
             smooth: false
             mipmap: false
             visible: false

@@ -85,20 +85,28 @@ Scope {
                     height: Math.max(title.implicitHeight, search.visible ? search.height : 0)
                     Row {
                         id: title
+                        anchors.left: parent.left
+                        anchors.right: search.visible ? search.left : parent.right
+                        anchors.rightMargin: search.visible ? win.u * 4 : 0
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: win.u * 2
+                        clip: true
                         PxIcon {
+                            id: titleIcon
                             anchors.verticalCenter: parent.verticalCenter
                             name: "keyboard"
                             pixel: Math.max(1, Math.round(win.u / 2))
                         }
                         PxText {
+                            id: titleText
                             anchors.verticalCenter: parent.verticalCenter
                             font.bold: true
                             text: I18n.t("Клавиши", "Shortcuts") + (Keybinds.theme ? "  ·  " + Keybinds.theme : "")
                         }
                         PxText {
                             anchors.verticalCenter: parent.verticalCenter
+                            width: Math.max(0, title.width - titleIcon.width - titleText.implicitWidth - title.spacing * 2)
+                            elide: Text.ElideRight
                             kind: "tiny"
                             dim: true
                             text: win.open ? I18n.t("Esc — закрыть · менять в Настройках → Клавиатура", "Esc closes · change them in Settings → Keyboard") : I18n.t("отпусти Win — исчезнет · Win+/ — оставить с поиском", "let Win go to hide · Win+/ keeps it, with a search")
@@ -150,8 +158,8 @@ Scope {
                                 for (let j = 1; j < cols; j++)
                                     if (h[j] < h[k])
                                         k = j;
-                                c.x = k * (colW + gap);
-                                c.y = h[k];
+                                c.x = Math.round(k * (colW + gap));
+                                c.y = Math.round(h[k]);
                                 h[k] += c.height + gap;
                             }
                             heights = h.map(v => Math.max(0, v - gap));
@@ -188,7 +196,7 @@ Scope {
                                         // the key, as a little keycap
                                         Rectangle {
                                             id: cap
-                                            width: capText.implicitWidth + win.u * 3
+                                            width: Math.min(capText.implicitWidth + win.u * 3, Math.floor(row.width * 0.55))
                                             height: capText.implicitHeight + win.u
                                             color: Theme.sunken
                                             border.width: 1
@@ -196,6 +204,9 @@ Scope {
                                             PxText {
                                                 id: capText
                                                 anchors.centerIn: parent
+                                                width: Math.min(implicitWidth, parent.width - win.u * 2)
+                                                horizontalAlignment: Text.AlignHCenter
+                                                elide: Text.ElideRight
                                                 kind: "tiny"
                                                 text: row.modelData.keys
                                             }

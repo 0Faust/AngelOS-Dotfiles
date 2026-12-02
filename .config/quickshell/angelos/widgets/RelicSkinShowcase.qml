@@ -98,6 +98,9 @@ Item {
                     anchors.horizontalCenter: parent.horizontalCenter
                     anchors.bottom: parent.bottom
                     anchors.bottomMargin: root.s * 3
+                    width: parent.width - root.s * 6
+                    horizontalAlignment: Text.AlignHCenter
+                    elide: Text.ElideRight
                     text: tile.modelData.name
                     font.bold: tile.selected
                     color: Theme.text
@@ -106,8 +109,8 @@ Item {
                     visible: tile.selected
                     anchors.right: parent.right
                     anchors.rightMargin: root.s * 3
-                    anchors.bottom: parent.bottom
-                    anchors.bottomMargin: root.s * 3
+                    anchors.top: parent.top
+                    anchors.topMargin: root.s * 3
                     width: root.s * 8
                     height: root.s * 8
                     color: Theme.relicCrimson
@@ -138,9 +141,11 @@ Item {
         id: preview
         y: tiles.y + tiles.height + root.s * 5
         width: parent.width
-        height: root.s * (root.cols === 4 ? 69 : 94)
+        height: Math.max(root.s * (root.cols === 4 ? 69 : 94), previewRow.implicitHeight + root.s * 10)
+        clip: true
         color: Theme.faceAlt
         Row {
+            id: previewRow
             anchors.fill: parent
             anchors.margins: root.s * 5
             spacing: root.s * 6

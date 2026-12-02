@@ -316,13 +316,13 @@ Item {
     // the layer the depth text takes its grain from, and where (depth_text "texture_layer",
     // "texture_from" [x, y]; else the bottom layer under the text itself)
     readonly property string depthTexture: {
-        if (!depthText || !scene)
+        if (!dir || !depthText || !scene)
             return "";
         const l = scene.layers.find(l => l.id === depthText.texture_layer) || scene.layers.slice().sort((a, b) => a.z - b.z)[0];
         return l ? "file://" + dir + "/logical/" + l.file : "";
     }
     // the whole scene at rest, for the depth text to mirror (chrome)
-    readonly property string depthReflection: scene && scene.neutral_pose ? "file://" + dir + "/" + scene.neutral_pose.reference : ""
+    readonly property string depthReflection: dir && scene && scene.neutral_pose ? "file://" + dir + "/" + scene.neutral_pose.reference : ""
     readonly property point depthTextureFrom: depthText ? Qt.point(...(depthText.texture_from || depthText.rect.slice(0, 2))) : Qt.point(0, 0)
     Item {
         id: depthSlot
@@ -481,11 +481,13 @@ Item {
     // plants keep still until the field is there
     readonly property bool flexReady: flexImg.status === Image.Ready
     FileView {
-        path: root.scene && root.scene.palette ? root.dir + "/" + root.scene.palette.file : ""
+        path: root.dir && root.scene && root.scene.palette ? root.dir + "/" + root.scene.palette.file : ""
+        printErrors: false
         onLoaded: root.dayPalette = JSON.parse(text()).rgb || []
     }
     FileView {
-        path: root.nightInfo && root.nightInfo.palette ? root.dir + "/logical/" + root.nightInfo.palette : ""
+        path: root.dir && root.nightInfo && root.nightInfo.palette ? root.dir + "/logical/" + root.nightInfo.palette : ""
+        printErrors: false
         onLoaded: root.nightPalette = JSON.parse(text()).rgb || []
     }
     // the layers behind the depth text, drawn once off to the side and read back in its rect
