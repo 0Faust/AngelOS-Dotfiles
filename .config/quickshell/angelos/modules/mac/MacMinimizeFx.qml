@@ -152,8 +152,8 @@ PanelWindow {
             // wait until the overlay surface + texture have presented their first frame so the
             // animation never skips its opening frames during Wayland surface / GPU upload
             Connections {
-                target: win
-                enabled: fx.armed && !fx.started
+                target: fx.Window.window
+                enabled: fx.armed && !fx.started && !!fx.Window.window
                 function onFrameSwapped() {
                     fx.launch();
                 }
