@@ -236,9 +236,28 @@ Singleton {
         const order = [screenByName(name || ""), startButtons[primaryName] ? primaryScreen : null].concat(Object.keys(startButtons).sort().map(screenByName), [focusedScreen], screens);
         return order.find(s => !!s && !StreamMode.onStream(s.name)) || null;
     }
+    // Win+D (DeskMenu.showDesktop on angel-niri): windows are parted to the edges without
+    // changing window_size, so track peek state here (avoids a Shell <-> DeskMenu cycle)
+    property var desktopPeek: ({})
+    function isDesktopPeek(name) {
+        return !!(name && desktopPeek[name]) || !!desktopPeek[""];
+    }
+    function toggleDesktopPeek(name) {
+        const scr = name || "";
+        const m = Object.assign({}, desktopPeek);
+        if (m[scr])
+            delete m[scr];
+        else
+            m[scr] = true;
+        desktopPeek = m;
+    }
+    function clearDesktopPeek() {
+        if (Object.keys(desktopPeek).length)
+            desktopPeek = ({});
+    }
     // a window covers the whole screen on its active workspace (a game, a video)
     function fullscreenOn(name) {
-        if (DeskMenu.isDesktopPeek(name))
+        if (isDesktopPeek(name))
             return false;
         const s = screenByName(name);
         const ws = Niri.activeWorkspace(name);
