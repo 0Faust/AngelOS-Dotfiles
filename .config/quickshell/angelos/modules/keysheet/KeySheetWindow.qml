@@ -71,7 +71,18 @@ Scope {
                 anchors.centerIn: parent
                 width: Math.min(parent.width - win.u * 24, win.u * 420)
                 height: Math.min(parent.height - win.u * 24, head.height + flick.contentHeight + win.u * 14)
+                prominent: Theme.relic
                 shadow: true
+
+                Image {
+                    visible: Theme.relic
+                    anchors.fill: parent
+                    source: visible ? Qt.resolvedUrl("../../assets/relic/sanctum_damask_64x64.png") : ""
+                    fillMode: Image.Tile
+                    opacity: 0.35
+                    smooth: false
+                    asynchronous: true
+                }
 
                 // a click on the sheet itself is not a click outside
                 MouseArea {
@@ -183,7 +194,7 @@ Scope {
                                     width: parent.width
                                     elide: Text.ElideRight
                                     font.bold: true
-                                    color: Theme.accent
+                                    color: Theme.relic ? Theme.relicGold : Theme.accent
                                     text: card.modelData.title
                                 }
                                 Repeater {
@@ -200,7 +211,7 @@ Scope {
                                             height: capText.implicitHeight + win.u
                                             color: Theme.sunken
                                             border.width: 1
-                                            border.color: Theme.edge
+                                            border.color: Theme.relic ? Theme.relicBronze : Theme.edge
                                             PxText {
                                                 id: capText
                                                 anchors.centerIn: parent
@@ -208,6 +219,7 @@ Scope {
                                                 horizontalAlignment: Text.AlignHCenter
                                                 elide: Text.ElideRight
                                                 kind: "tiny"
+                                                color: Theme.relic ? Theme.relicInk : Theme.text
                                                 text: row.modelData.keys
                                             }
                                         }

@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Shapes
+import qs.config
 import qs.services
 import qs.modules.serp
 
@@ -20,7 +21,6 @@ Item {
     implicitHeight: m * 2 + Serp.px(330)
 
     readonly property bool shown: visible && progress > 0.01
-    readonly property var ru: Qt.locale("ru_RU")
 
     function st(d) {
         return Math.max(0, Math.min(1, (progress - d) / Math.max(0.01, 1 - d)));
@@ -137,11 +137,14 @@ Item {
                 SText {
                     anchors.verticalCenter: parent.verticalCenter
                     x: Serp.px(4)
-                    text: root.cap(root.ru.standaloneMonthName(cal.vm, Locale.LongFormat)) + " " + cal.vy
+                    width: Math.max(0, head.width - navRow.width - Serp.px(8))
+                    elide: Text.ElideRight
+                    text: root.cap(I18n.locale.standaloneMonthName(cal.vm, Locale.LongFormat)) + " " + cal.vy
                     size: Serp.px(16)
                     bold: true
                 }
                 Row {
+                    id: navRow
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: Serp.px(2)
@@ -149,7 +152,7 @@ Item {
                         visible: cal.shift !== 0
                         onClicked: cal.go(-cal.shift)
                         SText {
-                            text: "Сегодня"
+                            text: I18n.t("Сегодня", "Today")
                             size: Serp.px(11)
                             color: Serp.mauve
                         }
@@ -175,7 +178,7 @@ Item {
                 anchors.top: head.bottom
                 anchors.topMargin: Serp.px(6)
                 Repeater {
-                    model: ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"]
+                    model: [I18n.t("Пн", "Mo"), I18n.t("Вт", "Tu"), I18n.t("Ср", "We"), I18n.t("Чт", "Th"), I18n.t("Пт", "Fr"), I18n.t("Сб", "Sa"), I18n.t("Вс", "Su")]
                     SText {
                         required property var modelData
                         required property int index
@@ -310,7 +313,7 @@ Item {
                 }
                 SText {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text: root.ru.toString(root.now, "dddd, d MMMM")
+                    text: root.cap(I18n.locale.toString(root.now, "dddd, d MMMM"))
                     size: Serp.px(13.5)
                     color: Serp.subtext1
                 }

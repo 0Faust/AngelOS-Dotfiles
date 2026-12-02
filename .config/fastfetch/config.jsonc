@@ -44,7 +44,7 @@
       "type": "gpu",
       "key": "rtx_tyan",
       "keyColor": "1;38;2;186;104;200",
-      "format": "{name:22}"
+      "format": "{name:17}"
     },
     {
       "type": "memory",

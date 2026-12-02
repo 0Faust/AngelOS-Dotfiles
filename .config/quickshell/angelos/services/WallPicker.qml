@@ -23,6 +23,70 @@ Singleton {
     property string tab: "mine"              // mine | find
     property string target: "all"            // all | output | workspace
 
+    // ---- favorites & per-skin wallpaper binding ----
+    property var favorites: []
+    property bool bindBySkin: false
+    property var skinWalls: ({})
+    property bool _prefsLoaded: false
+    readonly property string _prefsPath: Config.home + "/.local/state/angelos/wallpicker-prefs.json"
+    FileView {
+        id: prefsFile
+        path: root._prefsPath
+        printErrors: false
+        onLoaded: {
+            try {
+                const d = JSON.parse(text());
+                if (Array.isArray(d.favorites))
+                    root.favorites = d.favorites;
+                root.bindBySkin = !!d.bindBySkin;
+                if (d.skinWalls && typeof d.skinWalls === "object")
+                    root.skinWalls = d.skinWalls;
+            } catch (e) {}
+            root._prefsLoaded = true;
+        }
+        onLoadFailed: root._prefsLoaded = true
+    }
+    function _savePrefs() {
+        const payload = JSON.stringify({
+            "favorites": favorites,
+            "bindBySkin": bindBySkin,
+            "skinWalls": skinWalls
+        }, null, 2);
+        Quickshell.execDetached(["python3", "-c", "import os,sys; p=sys.argv[1]; os.makedirs(os.path.dirname(p),exist_ok=True); open(p,'w').write(sys.argv[2])", _prefsPath, payload]);
+    }
+    function isFav(path) {
+        const pic = SceneMaker.pictureOf(path);
+        return !!pic && favorites.includes(pic);
+    }
+    function toggleFav(path) {
+        const pic = SceneMaker.pictureOf(path);
+        if (!pic)
+            return;
+        favorites = favorites.includes(pic) ? favorites.filter(p => p !== pic) : [pic].concat(favorites);
+        _savePrefs();
+    }
+    function setBindBySkin(on) {
+        bindBySkin = !!on;
+        if (bindBySkin && current) {
+            const sk = Config.settingsUi.skin || "classic";
+            const m = Object.assign({}, skinWalls);
+            m[sk] = current;
+            skinWalls = m;
+        }
+        _savePrefs();
+    }
+    Connections {
+        target: Config.settingsUi
+        function onSkinChanged() {
+            if (!root._prefsLoaded || !root.bindBySkin || !Config.ready)
+                return;
+            const sk = Config.settingsUi.skin || "classic";
+            const w = root.skinWalls[sk];
+            if (w && w !== root.current)
+                Wallpapers.setEverywhere(w);
+        }
+    }
+
     function toggle(screen) {
         if (open)
             close();
@@ -128,6 +192,13 @@ Singleton {
         open = false;
         selected = "";
         Config.wallpaper.recent = [path].concat((Config.wallpaper.recent || []).filter(p => p !== path && SceneMaker.pictureOf(p) !== SceneMaker.pictureOf(path))).slice(0, 12);
+        if (bindBySkin) {
+            const sk = Config.settingsUi.skin || "classic";
+            const m = Object.assign({}, skinWalls);
+            m[sk] = path;
+            skinWalls = m;
+            _savePrefs();
+        }
         if (target === "all")
             Wallpapers.setEverywhere(path);
         else if (target === "output")

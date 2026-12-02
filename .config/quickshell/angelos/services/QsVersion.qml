@@ -14,11 +14,15 @@ Singleton {
     property string state: ""                // ok | old | too-old | missing; "" = not asked yet
     property string found: ""
     property string want: ""
+    property bool qtMismatch: false
+    property bool _qtNotified: false
     readonly property bool outdated: state === "old" || state === "too-old"
-    readonly property string advice: !outdated ? "" : I18n.t("Quickshell %1 старее %2: обнови пакет quickshell — в %2 исправлены падения блокировки, перезагрузки и звука", "Quickshell %1 is older than %2: update the quickshell package — %2 fixes crashes of the lock, reloads and sound").arg(found).arg(want)
+    readonly property string advice: qtMismatch ? I18n.t("Quickshell собран под другую версию Qt6 — пересобери пакет (paru -Sa --rebuild quickshell-git)", "Quickshell was built against a different Qt6 version — rebuild the package (paru -Sa --rebuild quickshell-git)") : !outdated ? "" : I18n.t("Quickshell %1 старее %2: обнови пакет quickshell — в %2 исправлены падения блокировки, перезагрузки и звука", "Quickshell %1 is older than %2: update the quickshell package — %2 fixes crashes of the lock, reloads and sound").arg(found).arg(want)
 
     function check() {
         probe.running = true;
+        if (Quickshell.env("ANGELOS_TEST") !== "1")
+            compatProbe.running = true;
     }
 
     Process {
@@ -35,8 +39,32 @@ Singleton {
         }
     }
 
+    Process {
+        id: compatProbe
+        command: ["quickshell", "--private-check-compat"]
+        property string out: ""
+        stdout: StdioCollector {
+            onStreamFinished: compatProbe.out += text
+        }
+        stderr: StdioCollector {
+            onStreamFinished: compatProbe.out += text
+        }
+        onExited: code => {
+            root.qtMismatch = code !== 0 || /must be rebuilt|built against Qt/i.test(compatProbe.out);
+            compatProbe.out = "";
+            root.warnOnce();
+        }
+    }
+
     function warnOnce() {
-        if (!outdated || !Config.ready || Quickshell.env("ANGELOS_TEST") === "1" || Config.system.qsWarned === found)
+        if (!Config.ready || Quickshell.env("ANGELOS_TEST") === "1")
+            return;
+        if (qtMismatch && !_qtNotified) {
+            _qtNotified = true;
+            Quickshell.execDetached(["notify-send", "-a", "angelOS", "-i", "dialog-warning", I18n.t("Требуется пересборка Quickshell", "Quickshell rebuild needed"), advice]);
+            return;
+        }
+        if (!outdated || Config.system.qsWarned === found)
             return;
         Config.system.qsWarned = found;
         Quickshell.execDetached(["notify-send", "-a", "angelOS", "-i", "dialog-warning", I18n.t("Устаревший Quickshell", "Quickshell is outdated"), advice]);

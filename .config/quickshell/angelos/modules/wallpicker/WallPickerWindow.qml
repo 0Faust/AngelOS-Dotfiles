@@ -51,8 +51,19 @@ Scope {
                 anchors.bottomMargin: win.u * 6 + (BarLayout.edge === "bottom" ? Theme.barHeight : 0)
                 width: Math.min(parent.width - win.u * 12, win.u * 560)
                 height: Math.min(parent.height * 0.6, win.u * 250)
+                prominent: Theme.relic
                 shadow: true
                 focus: true
+
+                Image {
+                    visible: Theme.relic
+                    anchors.fill: parent
+                    source: visible ? Qt.resolvedUrl("../../assets/relic/sanctum_damask_64x64.png") : ""
+                    fillMode: Image.Tile
+                    opacity: 0.35
+                    smooth: false
+                    asynchronous: true
+                }
                 // its own clicks are not clicks above it
                 MouseArea {
                     anchors.fill: parent
@@ -142,8 +153,9 @@ Scope {
                     anchors.bottomMargin: win.u * 4
                     property string folder: ""
                     property string filter: ""
+                    property bool favOnly: false
                     // a scene the networks made is its picture's effect: not a card of its own
-                    readonly property var list: Wallpapers.heads.filter(p => !SceneMaker.originOf(p) && (!folder || p.slice(0, p.lastIndexOf("/")) === folder) && (!filter || p.toLowerCase().includes(filter.toLowerCase())))
+                    readonly property var list: Wallpapers.heads.filter(p => !SceneMaker.originOf(p) && (!favOnly || WallPicker.isFav(p)) && (!folder || p.slice(0, p.lastIndexOf("/")) === folder) && (!filter || p.toLowerCase().includes(filter.toLowerCase())))
                     readonly property var folders: {
                         const set = {};
                         for (const p of Wallpapers.heads)
@@ -175,6 +187,12 @@ Scope {
                             placeholder: I18n.t("Имя файла", "File name")
                             onEdited: mine.filter = text
                         }
+                        PxButton {
+                            compact: true
+                            checked: mine.favOnly
+                            text: "★ " + I18n.t("Избранные", "Favorites")
+                            onClicked: mine.favOnly = !mine.favOnly
+                        }
                         PxText {
                             anchors.verticalCenter: parent.verticalCenter
                             kind: "tiny"
@@ -194,7 +212,7 @@ Scope {
                         cellHeight: Math.round(mine.cell * 9 / 16)
                         cacheBuffer: cellHeight * 2
                         boundsBehavior: Flickable.StopAtBounds
-                        readonly property bool showRecent: WallPicker.recent.length > 0 && !mine.filter && !mine.folder
+                        readonly property bool showRecent: WallPicker.recent.length > 0 && !mine.filter && !mine.folder && !mine.favOnly
                         model: mine.list
                         header: Column {
                             width: mineGrid.width
@@ -357,6 +375,12 @@ Scope {
                                 compact: true
                                 icon: "folder"
                                 onClicked: Quickshell.execDetached(["xdg-open", panel.pic.replace(/\/[^/]*$/, "")])
+                            }
+                            PxButton {
+                                compact: true
+                                checked: WallPicker.bindBySkin
+                                text: I18n.t("По скину", "Per skin")
+                                onClicked: WallPicker.setBindBySkin(!WallPicker.bindBySkin)
                             }
                         }
                     }

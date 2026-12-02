@@ -610,6 +610,12 @@ IpcHandler {
     function wallpicker(): void {
         WallPicker.toggle("");
     }
+    // quick skin switcher overlay: Mod+Ctrl+T, again closes it
+    function skinpicker(): void {
+        if (Shell.locked || Shell.setupLocked)
+            return;
+        Shell.skinPickerOpen = !Shell.skinPickerOpen;
+    }
     // the shortcut sheet (services/KeySheet): Mod+/ opens it to stay, again closes it
     function keysheet(): void {
         KeySheet.toggle();

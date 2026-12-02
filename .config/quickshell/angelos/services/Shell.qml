@@ -75,6 +75,7 @@ Singleton {
         }
     }
     property bool clipboardOpen: false
+    property bool skinPickerOpen: false
     property bool diaryOpen: false          // the Angel's diary (services/Diary, modules/diary/DiaryBook)
     property bool gameOpen: false            // osu!mini window (plugin osu-mini)
     property string gameAsk: ""              // "rhythm": the window opens on a round under the playing track
@@ -125,6 +126,8 @@ Singleton {
             launcherOpen = false;
         if (keep !== "clipboard")
             clipboardOpen = false;
+        if (keep !== "skinpicker")
+            skinPickerOpen = false;
         if (keep !== "session")
             sessionOpen = false;
         // anything else opening drops the question (no dialog under another, no yes left waiting)
@@ -141,6 +144,12 @@ Singleton {
             clipboardOpen = false;
         else if (clipboardOpen)
             closeTransient("clipboard");
+    }
+    onSkinPickerOpenChanged: {
+        if (skinPickerOpen && setupLocked)
+            skinPickerOpen = false;
+        else if (skinPickerOpen)
+            closeTransient("skinpicker");
     }
     onSessionOpenChanged: {
         if (sessionOpen && setupLocked)

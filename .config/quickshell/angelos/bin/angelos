@@ -666,6 +666,13 @@ case "$1" in
   wallpicker)
     # the wallpaper picker (services/WallPicker), as Mod+Ctrl+W opens it
     exec qs -c angelos ipc call angelos wallpicker ;;
+  skinpicker)
+    # quick skin switcher overlay, as Mod+Ctrl+T opens it
+    exec qs -c angelos ipc call angelos skinpicker ;;
+  layout)
+    # save/restore/list/delete Niri workspace app sessions
+    shift
+    exec python3 "$SHELL_DIR/scripts/niri-session.py" "$@" ;;
   keysheet)
     # the shortcut sheet (services/KeySheet), as Mod+/ opens it
     exec qs -c angelos ipc call angelos keysheet ;;

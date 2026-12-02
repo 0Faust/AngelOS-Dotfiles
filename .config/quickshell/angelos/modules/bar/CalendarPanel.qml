@@ -17,8 +17,11 @@ BarPopup {
     contentHeight: Theme.u * 255
 
     property date month: new Date()
+    property date today: new Date()
+    readonly property bool isCurrentMonth: month.getMonth() === today.getMonth() && month.getFullYear() === today.getFullYear()
     onVisibleChanged: if (visible) {
-        month = new Date();
+        today = new Date();
+        month = today;
         Notifs.markRead();
     }
 
@@ -49,12 +52,34 @@ BarPopup {
             }
             PxText {
                 anchors.verticalCenter: parent.verticalCenter
-                width: parent.width - prevMonth.width - nextMonth.width
+                width: Math.max(0, parent.width - prevMonth.width - nextMonth.width - (todayBtn.visible ? todayBtn.width + Theme.u * 2 : 0))
                 horizontalAlignment: Text.AlignHCenter
+                elide: Text.ElideRight
                 kind: "title"
-                font.family: Theme.relic ? Theme.fontTitle : Theme.fontBody
                 color: Theme.relic ? Theme.relicGold : Theme.text
-                text: I18n.locale.standaloneMonthName(root.month.getMonth()) + " " + root.month.getFullYear()
+                text: {
+                    const m = I18n.locale.standaloneMonthName(root.month.getMonth());
+                    return (m ? m.charAt(0).toUpperCase() + m.slice(1) : "") + " " + root.month.getFullYear();
+                }
+                MouseArea {
+                    anchors.fill: parent
+                    enabled: !root.isCurrentMonth
+                    cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                    onClicked: root.month = root.today
+                }
+            }
+            PxButton {
+                id: todayBtn
+                visible: !root.isCurrentMonth
+                anchors.verticalCenter: parent.verticalCenter
+                compact: true
+                text: I18n.t("Сегодня", "Today")
+                onClicked: root.month = root.today
+            }
+            Item {
+                visible: todayBtn.visible
+                width: Theme.u * 2
+                height: 1
             }
             PxButton {
                 id: nextMonth
@@ -136,7 +161,6 @@ BarPopup {
             PxText {
                 anchors.verticalCenter: parent.verticalCenter
                 kind: "title"
-                font.family: Theme.relic ? Theme.fontTitle : Theme.fontBody
                 color: Theme.relic ? Theme.relicGold : Theme.text
                 text: I18n.t("Уведомления", "Notifications")
                 width: parent.width - dnd.width - clear.width - Theme.u * 6

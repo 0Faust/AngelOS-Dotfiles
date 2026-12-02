@@ -268,7 +268,10 @@ Item {
             visible: root.prefs.clock
             anchors.horizontalCenter: parent.horizontalCenter
             color: "#ffffff"
-            text: now.date.toLocaleDateString(I18n.locale, "dddd, d MMMM")
+            text: {
+                const s = now.date.toLocaleDateString(I18n.locale, "dddd, d MMMM");
+                return s ? s.charAt(0).toUpperCase() + s.slice(1) : "";
+            }
         }
         Item {
             width: 1

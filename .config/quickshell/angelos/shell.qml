@@ -33,6 +33,7 @@ import qs.modules.lens
 import qs.modules.chalk
 import qs.modules.keysheet
 import qs.modules.wallpicker
+import qs.modules.skinpicker
 import qs.modules.phonelink
 import qs.modules.circle
 import qs.modules.capture
@@ -114,6 +115,7 @@ ShellRoot {
     ShotPins {}
     KeySheetWindow {}
     WallPickerWindow {}
+    SkinPickerWindow {}
     PhoneLinkWindow {}
     WindowCropPicker {}
     ShareSheet {}

@@ -18,6 +18,7 @@ Item {
     readonly property var made: SceneMaker.variantsOf(picture)
     readonly property bool picked: WallPicker.selected !== "" && WallPicker.selected === picture
     readonly property bool up: SceneMaker.pictureOf(WallPicker.current) === picture || Wallpapers.sameSet(WallPicker.current, picture)
+    readonly property bool fav: WallPicker.isFav(picture)
     readonly property int u: Theme.u
     height: Math.round(width * 9 / 16)
 
@@ -25,7 +26,7 @@ Item {
         anchors.fill: parent
         anchors.margins: card.u
         sunken: true
-        edgeColor: card.picked || mouse.containsMouse ? Theme.accent : Theme.edge
+        edgeColor: card.picked || mouse.containsMouse ? (Theme.relic ? Theme.relicGold : Theme.accent) : (Theme.relic ? Theme.relicBronze : Theme.edge)
         Image {
             anchors.fill: parent
             anchors.margins: 1
@@ -46,7 +47,7 @@ Item {
             anchors.fill: parent
             color: "transparent"
             border.width: card.picked ? card.u * 2 : mouse.containsMouse ? card.u : 0
-            border.color: Theme.accent
+            border.color: Theme.relic ? Theme.relicGold : Theme.accent
         }
         PxIcon {
             visible: card.up
@@ -93,5 +94,30 @@ Item {
         onClicked: WallPicker.select(card.modelData)
         // the first click picked it (with the effect it is up with): that goes up
         onDoubleClicked: WallPicker.applySelected()
+    }
+    // favorite star (top-left, sits above the card MouseArea)
+    Rectangle {
+        visible: card.fav || mouse.containsMouse || favMouse.containsMouse
+        anchors.left: parent.left
+        anchors.top: parent.top
+        anchors.margins: card.u * 3
+        width: card.u * 10
+        height: card.u * 10
+        color: Qt.alpha(Theme.face, 0.85)
+        border.width: 1
+        border.color: card.fav ? (Theme.relic ? Theme.relicGold : Theme.accent) : Theme.edge
+        PxText {
+            anchors.centerIn: parent
+            kind: "tiny"
+            color: card.fav ? (Theme.relic ? Theme.relicGold : Theme.accent) : Theme.textDim
+            text: card.fav ? "★" : "☆"
+        }
+        MouseArea {
+            id: favMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: WallPicker.toggleFav(card.picture)
+        }
     }
 }
