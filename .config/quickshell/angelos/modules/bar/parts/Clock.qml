@@ -30,10 +30,10 @@ Item {
     implicitWidth: col.implicitWidth + Theme.u * (barInk ? 8 : 10)
     implicitHeight: col.implicitHeight
 
-    // stands still under a fullscreen game or the lock screen
+    // pauses on lock/idle, but keeps ticking when a window is fullscreen so the bar time stays accurate
     SystemClock {
         id: clock
-        enabled: !Shell.hiddenScreen(root.screenName)
+        enabled: !Shell.locked && !Shell.setupLocked && !Shell.idleOver(root.screenName)
         precision: Config.bar.showSeconds ? SystemClock.Seconds : SystemClock.Minutes
     }
 

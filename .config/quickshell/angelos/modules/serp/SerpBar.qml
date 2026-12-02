@@ -426,7 +426,7 @@ PanelWindow {
                 property date now: new Date()
                 Timer {
                     interval: 1000
-                    running: clockBtn.visible && !Shell.hiddenScreen(win.screenName)
+                    running: clockBtn.visible && !Shell.locked && !Shell.setupLocked && !Shell.idleOver(win.screenName)
                     repeat: true
                     triggeredOnStart: true
                     // on the second's edge, not 1 s after whenever the timer started
@@ -532,10 +532,13 @@ PanelWindow {
         property date now: new Date()
         Timer {
             interval: 1000
-            running: centerIsland.visible && !Shell.hiddenScreen(win.screenName)
+            running: centerIsland.visible && !Shell.locked && !Shell.setupLocked && !Shell.idleOver(win.screenName)
             repeat: true
             triggeredOnStart: true
-            onTriggered: centerIsland.now = new Date()
+            onTriggered: {
+                centerIsland.now = new Date();
+                interval = 1000 - centerIsland.now.getMilliseconds() + 5;
+            }
         }
         Row {
             id: centerRow
