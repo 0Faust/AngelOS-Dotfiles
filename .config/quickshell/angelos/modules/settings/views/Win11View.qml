@@ -23,14 +23,20 @@ Item {
     readonly property alias resultsSlot: resultsSlot
     readonly property alias pageSlot: pageSlot
     readonly property bool sidebarVisible: true
+    readonly property bool pixelLayout: view.pixelLayout
     readonly property bool narrow: width < Theme.u * 330
     // narrow and not searching: the tiles only
     property bool searchOpen: false
     readonly property bool rail: narrow && !searchOpen
-    readonly property real railWidth: Theme.u * 22
-    readonly property real navWidth: rail ? railWidth : narrow ? Math.min(Theme.u * 120, width * 0.6) : Math.min(Theme.u * 120, width * (Theme.relic ? 0.27 : 0.3))
+    readonly property real railWidth: Theme.u * (pixelLayout ? 24 : 22)
+    readonly property real navWidth: rail ? railWidth : narrow ? Math.min(Theme.u * 170, width - railWidth) : Math.floor(Math.min(Theme.u * 128, width * (Theme.relic ? 0.27 : 0.29)))
     readonly property string here: root.view.settingsNav.settingsPage
     readonly property string hereSection: root.view.sectionOf(here)
+
+    function revealSearch() {
+        if (narrow)
+            searchOpen = true;
+    }
 
     Connections {
         target: root.view
@@ -45,7 +51,7 @@ Item {
     }
     // a page picked (a result, a tile): the page is what you want to see now
     Connections {
-        target: Shell
+        target: root.view.settingsNav
         function onSettingsPageChanged() {
             root.searchOpen = false;
         }
@@ -87,25 +93,74 @@ Item {
         root.view.focusNav();
     }
 
+    Rectangle {
+        anchors.fill: parent
+        z: 1
+        visible: root.narrow && root.searchOpen
+        color: Qt.alpha(Theme.shadow, Theme.dark ? 0.45 : 0.24)
+        MouseArea {
+            anchors.fill: parent
+            onClicked: {
+                root.view.setQuery("");
+                root.view.focusNav();
+            }
+        }
+    }
+
+    component SelectionMark: Rectangle {
+        readonly property real progress: root.pixelLayout && visible && !Motion.calm ? pageSlot.revealProgress : 1
+        readonly property int step: Theme.u * 2
+        width: Theme.u
+        height: root.pixelLayout ? step * Math.max(1, Math.round((parent.height - Theme.gap) * progress / step)) : parent.height - Theme.gap
+        anchors.verticalCenter: parent.verticalCenter
+        color: Theme.accent
+    }
+
     // ---- the strip on the left: the search, you, the categories ----
     Item {
         id: nav
         readonly property int inset: Theme.gap
+        readonly property int labelStart: Theme.u * 16
+        readonly property int tileSize: Theme.u * 10
+        readonly property int rowInset: Theme.u * 3
+        readonly property int listEnd: inset + (root.pixelLayout ? cats.scrollbarGutter : 0)
+        property Item tipAnchor: null
+        property string tipText: ""
         z: 2
         width: root.navWidth
         height: parent.height
 
-        // sunken, a hard edge on its right
+        function railHint(anchor, text) {
+            tipAnchor = anchor;
+            tipText = text;
+            railDelay.restart();
+        }
+
+        Timer {
+            id: railDelay
+            interval: 500
+        }
+        Loader {
+            active: root.rail && nav.tipAnchor !== null && !railDelay.running
+            sourceComponent: PxTip {
+                anchorItem: nav.tipAnchor
+                text: nav.tipText
+                above: false
+                visible: true
+            }
+        }
+
+        // A lower surface for navigation, with a crisp boundary at the page.
         Rectangle {
             anchors.fill: parent
             anchors.margins: -Theme.u * 2
             anchors.rightMargin: 0
-            color: Theme.relic ? Theme.faceAlt : Theme.mix(Theme.face, Theme.sunken, Theme.dark ? 0.6 : 0.4)
+            color: Theme.relic ? Theme.faceAlt : Theme.mix(Theme.face, Theme.sunken, Theme.dark ? 0.62 : 0.4)
             Rectangle {
                 anchors.right: parent.right
-                width: Theme.relic ? Theme.u * 3 : Math.max(1, Theme.u / 2) * 2
+                width: Theme.relic ? Theme.u * 3 : Theme.u
                 height: parent.height
-                color: Theme.relic ? Theme.relicGold : Qt.alpha(Theme.lo, Theme.dark ? 0.95 : 0.6)
+                color: Theme.relic ? Theme.relicGold : Theme.pixelDivider
             }
             Rectangle {
                 visible: Theme.relic
@@ -123,7 +178,7 @@ Item {
             visible: !root.rail
             x: Theme.relic ? Theme.u * 2 : nav.inset
             y: Theme.relic ? Theme.u * 2 : nav.inset
-            width: parent.width - (Theme.relic ? Theme.u * 6 : nav.inset * 2)
+            width: Theme.relic ? parent.width - Theme.u * 6 : parent.width - x - nav.listEnd
             height: visible ? root.view.searchFieldHeight : 0
         }
         Rectangle {
@@ -140,28 +195,30 @@ Item {
             y: nav.inset
             anchors.horizontalCenter: parent.horizontalCenter
             compact: true
+            flat: true
             icon: "search"
-            onClicked: {
-                root.searchOpen = true;
-                Qt.callLater(() => root.view.focusSearch(true));
-            }
+            Accessible.name: I18n.t("Поиск настроек", "Search settings")
+            onClicked: root.view.focusSearch(true)
         }
 
         // you: the avatar, the name — your account
         PxBox {
             id: you
             readonly property bool sel: root.hereSection === "account"
+            flat: true
+            bevel: Math.max(1, Math.floor(Theme.u / 2))
             visible: !root.view.searching && !Theme.relic
-            x: root.rail ? Theme.u * 2 : nav.inset
+            x: root.rail ? (root.pixelLayout ? cats.scrollbarGutter : Theme.u * 2) : nav.inset
             y: (root.rail ? lens.y + lens.height : searchSlot.y + searchSlot.height) + Theme.gap
-            width: parent.width - x * 2
-            height: root.rail ? Theme.fit(20) : Theme.fit(24)
-            color: sel ? Theme.mix(Theme.faceAlt, Theme.accent, 0.22) : youMouse.containsMouse ? Theme.mix(Theme.faceAlt, Theme.accent, 0.1) : Theme.faceAlt
+            width: parent.width - x - (root.rail ? x : nav.listEnd)
+            height: root.rail ? (root.pixelLayout ? Theme.u * 20 : Theme.fit(20)) : Theme.fit(24)
+            color: sel ? Theme.pixelSelected : youMouse.containsMouse ? Theme.pixelHover : Theme.face
+            edgeColor: sel ? Theme.accent : Theme.pixelDivider
             PxBox {
                 id: face
-                x: root.rail ? (you.width - you.inset * 2 - width) / 2 : Theme.u * 2
+                x: root.rail ? Math.floor((parent.width - width) / 2) : nav.rowInset - you.inset
                 anchors.verticalCenter: parent.verticalCenter
-                width: Theme.u * (root.rail ? 13 : 15)
+                width: root.rail && !root.pixelLayout ? Theme.u * 13 : nav.tileSize
                 height: width
                 color: Theme.accent2
                 Image {
@@ -185,9 +242,9 @@ Item {
             Column {
                 visible: !root.rail
                 anchors.left: face.right
-                anchors.leftMargin: Theme.u * 4
+                anchors.leftMargin: nav.labelStart - nav.rowInset - nav.tileSize
                 anchors.right: parent.right
-                anchors.rightMargin: Theme.u * 2
+                anchors.rightMargin: nav.rowInset
                 anchors.verticalCenter: parent.verticalCenter
                 PxText {
                     width: parent.width
@@ -209,6 +266,8 @@ Item {
                 hoverEnabled: true
                 acceptedButtons: Qt.LeftButton | Qt.MiddleButton
                 cursorShape: Qt.PointingHandCursor
+                onContainsMouseChanged: if (root.rail)
+                    nav.railHint(containsMouse ? you : null, root.view.labelOf(SettingsTree.accountPage))
                 onClicked: mouse => root.go(mouse, SettingsTree.accountPage)
             }
         }
@@ -219,14 +278,16 @@ Item {
             visible: !root.view.searching
             anchors.fill: parent
             anchors.topMargin: Theme.relic ? searchSlot.y + searchSlot.height + Theme.u * 3 : you.y + you.height + Theme.gap
-            anchors.leftMargin: Theme.relic || root.rail ? 0 : nav.inset
+            anchors.leftMargin: Theme.relic ? 0 : root.rail ? (root.pixelLayout ? scrollbarGutter : 0) : nav.inset
             anchors.rightMargin: Theme.relic ? Theme.u * 2 : root.rail ? 0 : nav.inset
+            reserveScrollbar: !Theme.relic && root.pixelLayout
+            compactScrollbar: !Theme.relic && root.pixelLayout && root.rail
             contentHeight: catCol.implicitHeight + Theme.u * 4
 
             Column {
                 id: catCol
                 width: parent.width
-                spacing: Theme.gap / 2
+                spacing: Theme.u
                 Repeater {
                     model: root.view.visibleSections
                     Column {
@@ -238,11 +299,16 @@ Item {
                         width: catCol.width
 
                         Rectangle {
+                            id: categoryRow
+                            readonly property bool picked: cat.open && (!cat.tree || root.here.startsWith("cat:"))
                             width: parent.width
-                            height: Theme.fit(16)
-                            color: Theme.relic && cat.open ? Theme.mix(Theme.relicCrimson, Theme.face, 0.15) : cat.open && !cat.tree ? Theme.mix(Theme.face, Theme.accent, 0.2) : catMouse.containsMouse ? Theme.mix(Theme.face, Theme.accent, 0.1) : "transparent"
-                            border.width: cat.open && root.view.navActive ? Math.max(1, Theme.u / 2) : 0
+                            height: root.pixelLayout && root.rail ? Theme.u * 17 : Theme.fit(17)
+                            color: Theme.relic && cat.open ? Theme.mix(Theme.relicCrimson, Theme.face, 0.15) : picked ? Theme.pixelSelected : catMouse.containsMouse ? Theme.pixelHover : "transparent"
+                            border.width: (root.pixelLayout ? picked : cat.open) && root.view.navActive ? Math.max(1, Theme.u / 2) : 0
                             border.color: Theme.accent
+                            SelectionMark {
+                                visible: !Theme.relic && categoryRow.picked && (root.pixelLayout || !root.view.navActive)
+                            }
                             Rectangle {
                                 visible: Theme.relic && cat.open
                                 width: Theme.u
@@ -257,31 +323,28 @@ Item {
                                 height: Theme.u
                                 color: cat.open ? Theme.relicGold : Qt.alpha(Theme.relicBronze, Theme.relicDark ? 0.35 : 0.3)
                             }
-                            Row {
-                                x: root.rail ? (parent.width - Theme.u * 9) / 2 : Theme.u * 3
+                            SettingsTile {
+                                x: root.rail ? Math.floor((parent.width - width) / 2) : nav.rowInset
                                 anchors.verticalCenter: parent.verticalCenter
-                                spacing: Theme.u * 4
-                                SettingsTile {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    size: Theme.u * 9
-                                    icon: cat.modelData.icon
-                                    tint: Theme.relic ? Theme.relicGold : cat.modelData.tint
-                                }
-                                PxText {
-                                    visible: !root.rail
-                                    width: cat.width - Theme.u * 20 - (catStar.visible ? catStar.width + Theme.u * 4 : 0)
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    elide: Text.ElideRight
-                                    text: cat.modelData.label
-                                    font.bold: cat.open
-                                    color: cat.open && Theme.relic ? Theme.relicGold : cat.open ? Theme.accent : Theme.text
-                                }
+                                size: nav.tileSize
+                                icon: cat.modelData.icon
+                                tint: Theme.relic ? Theme.relicGold : cat.modelData.tint
+                            }
+                            PxText {
+                                visible: !root.rail
+                                x: nav.labelStart
+                                width: Math.max(0, cat.width - x - nav.rowInset - (catStar.visible ? catStar.width + Theme.u : 0))
+                                anchors.verticalCenter: parent.verticalCenter
+                                elide: Text.ElideRight
+                                text: cat.modelData.label
+                                font.bold: cat.open
+                                color: cat.open && Theme.relic ? Theme.relicGold : Theme.text
                             }
                             // something new in it (services/SettingsNews); on the rail, on the tile's corner
                             NewStar {
                                 id: catStar
                                 visible: SettingsNews.sectionNew(cat.modelData)
-                                x: root.rail ? (parent.width + Theme.u * 9) / 2 - width / 2 : parent.width - width - Theme.u * 3
+                                x: root.rail ? Math.floor((parent.width + nav.tileSize - width) / 2) : parent.width - width - nav.rowInset
                                 y: root.rail ? Theme.u : (parent.height - height) / 2
                             }
                             MouseArea {
@@ -290,6 +353,8 @@ Item {
                                 hoverEnabled: true
                                 acceptedButtons: Qt.LeftButton | Qt.MiddleButton
                                 cursorShape: Qt.PointingHandCursor
+                                onContainsMouseChanged: if (root.rail)
+                                    nav.railHint(containsMouse ? categoryRow : null, cat.modelData.label)
                                 onClicked: mouse => {
                                     if (root.view.clickedNew(mouse, root.view.sectionTarget(cat.modelData)))
                                         return;
@@ -305,8 +370,9 @@ Item {
                                 id: sub
                                 required property string modelData
                                 readonly property bool sel: root.here === modelData
+                                readonly property int highlightStart: Theme.relic ? Theme.u * 14 : root.pixelLayout ? 0 : nav.labelStart - Theme.gap
                                 width: cat.width
-                                height: Theme.fit(13)
+                                height: Theme.fit(15)
                                 // Relic: vertical tree guide & branch tick for sub-pages
                                 Rectangle {
                                     visible: Theme.relic
@@ -323,19 +389,18 @@ Item {
                                     height: Theme.u
                                     color: sub.sel ? Theme.relicGold : Qt.alpha(Theme.relicBronze, Theme.relicDark ? 0.45 : 0.4)
                                 }
-                                PxText {
-                                    visible: sub.sel
-                                    x: Theme.u * 8
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: "▶"
-                                    kind: "tiny"
-                                    color: Theme.accent
+                                SelectionMark {
+                                    visible: !Theme.relic && sub.sel
+                                    x: sub.highlightStart
+                                    z: 1
                                 }
                                 Rectangle {
-                                    x: Theme.u * 14
+                                    x: sub.highlightStart
                                     width: parent.width - x
                                     height: parent.height
-                                    color: sub.sel ? (Theme.relic ? Theme.mix(Theme.relicCrimson, Theme.face, 0.25) : Theme.accent) : subMouse.containsMouse ? Theme.mix(Theme.face, Theme.accent, 0.12) : "transparent"
+                                    color: sub.sel ? (Theme.relic ? Theme.mix(Theme.relicCrimson, Theme.face, 0.25) : Theme.pixelSelected) : subMouse.containsMouse ? Theme.pixelHover : "transparent"
+                                    border.width: !Theme.relic && root.pixelLayout && sub.sel && root.view.navActive ? Math.max(1, Theme.u / 2) : 0
+                                    border.color: Theme.accent
                                     Rectangle {
                                         visible: Theme.relic && sub.sel
                                         width: Theme.u
@@ -343,18 +408,18 @@ Item {
                                         color: Theme.relicGold
                                     }
                                     PxText {
-                                        x: Theme.u * 3
-                                        width: parent.width - Theme.u * 6 - (subStar.visible ? subStar.width + Theme.u * 2 : 0)
+                                        x: Theme.relic ? Theme.u * 3 : root.pixelLayout ? nav.labelStart + Theme.u * 3 : Theme.gap
+                                        width: Math.max(0, parent.width - x - nav.rowInset - (subStar.visible ? subStar.width + Theme.u : 0))
                                         anchors.verticalCenter: parent.verticalCenter
                                         elide: Text.ElideRight
                                         text: (Theme.relic && sub.sel ? "◆ " : "") + root.view.labelOf(sub.modelData)
-                                        font.bold: Theme.relic && sub.sel
-                                        color: sub.sel ? (Theme.relic ? Theme.relicGold : Theme.selectText) : subMouse.containsMouse ? Theme.text : Theme.textDim
+                                        font.bold: sub.sel
+                                        color: sub.sel ? (Theme.relic ? Theme.relicGold : Theme.text) : subMouse.containsMouse ? Theme.text : Theme.textDim
                                     }
                                     NewStar {
                                         id: subStar
                                         visible: SettingsNews.pageNew(sub.modelData)
-                                        x: parent.width - width - Theme.u * 2
+                                        x: parent.width - width - (root.pixelLayout ? nav.rowInset : Theme.u * 2)
                                         anchors.verticalCenter: parent.verticalCenter
                                     }
                                     Rectangle {
@@ -393,7 +458,7 @@ Item {
         id: main
         // the page keeps its place when the search opens over it
         anchors.left: parent.left
-        anchors.leftMargin: (root.narrow ? root.railWidth : root.navWidth) + Theme.u * 6
+        anchors.leftMargin: (root.narrow ? root.railWidth : root.navWidth) + Theme.gap
         anchors.right: parent.right
         height: parent.height
 
@@ -414,14 +479,14 @@ Item {
         Item {
             id: header
             x: Theme.relic ? 0 : Theme.gap
-            width: parent.width - x * 2
-            height: Math.max(badge.height, relicBadge.height, titles.implicitHeight, undo.height) + (Theme.relic ? Theme.u * 4 : Theme.gap)
+            width: parent.width - x * 2 - (!Theme.relic && root.pixelLayout && root.view.pageItem && root.view.pageItem.reserveScrollbar ? root.view.pageItem.scrollbarGutter : 0)
+            height: Math.max(badge.height, relicBadge.height, titles.implicitHeight, undo.visible ? undo.height : newWin.height) + (Theme.relic ? Theme.u * 4 : Theme.gap * 2)
             SettingsTile {
                 id: badge
                 visible: !Theme.relic
                 anchors.verticalCenter: parent.verticalCenter
-                size: Theme.relic ? 0 : Theme.u * 20
-                iconFill: 0.62
+                size: Theme.relic ? 0 : Theme.u * 17
+                iconFill: 0.72
                 icon: main.entry ? main.entry.icon || "gear" : "gear"
                 tint: root.hereSection === "account" ? Theme.accent : String(root.here).startsWith("cat:") ? (root.view.navSectionOf(root.here) || {}).tint || Theme.accent : root.view.tintOf(root.view.currentId)
             }
@@ -439,8 +504,9 @@ Item {
                 anchors.rightMargin: Theme.gap
                 anchors.verticalCenter: parent.verticalCenter
                 // the earlier crumbs, each a click back up
-                Row {
+                Flow {
                     visible: main.crumbs.length > 1
+                    width: parent.width
                     spacing: Theme.u * 2
                     Repeater {
                         model: main.crumbs.slice(0, -1)
@@ -448,6 +514,9 @@ Item {
                             id: crumb
                             required property string modelData
                             required property int index
+                            width: Math.min(implicitWidth, titles.width)
+                            elide: Text.ElideRight
+                            kind: "tiny"
                             text: modelData + " ›"
                             color: crumbMouse.containsMouse ? Theme.accent : Theme.textDim
                             MouseArea {
@@ -464,7 +533,7 @@ Item {
                     width: parent.width
                     elide: Text.ElideRight
                     text: main.crumbs.length ? main.crumbs[main.crumbs.length - 1] : ""
-                    kind: "big"
+                    kind: root.narrow ? "title" : "big"
                     font.bold: true
                 }
             }
@@ -478,7 +547,8 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 compact: true
                 icon: "refresh"
-                text: I18n.t("Отменить", "Undo") + (main.width > Theme.u * 320 && SettingsKeys.loaded ? " " + SettingsKeys.stepLabel(Config.lastStep) : "")
+                text: root.narrow ? "" : I18n.t("Отменить", "Undo") + (main.width > Theme.u * 320 && SettingsKeys.loaded ? " " + SettingsKeys.stepLabel(Config.lastStep) : "")
+                Accessible.name: I18n.t("Отменить последнее изменение", "Undo last change")
                 onClicked: Config.undo()
             }
             // this page in one more window (Ctrl+N; a middle click on a category does the same)
@@ -489,6 +559,7 @@ Item {
                 compact: true
                 flat: true
                 icon: "window"
+                Accessible.name: I18n.t("Открыть в новом окне", "Open in a new window")
                 enabled: Shell.settingsMore.count < Shell.settingsMoreMax
                 opacity: enabled ? 1 : 0.35
                 onClicked: root.view.openNew()
@@ -499,6 +570,61 @@ Item {
             id: pageSlot
             anchors.fill: parent
             anchors.topMargin: header.height
+
+            readonly property string location: root.view.loc
+            readonly property bool ready: root.view.pageUp
+            readonly property bool animate: root.pixelLayout && visible && root.view.settingsNav.settingsOpen && !Motion.still
+            property bool completed: false
+            property bool revealPending: false
+            property real revealProgress: 1
+            readonly property real revealStart: Motion.calm ? 0.94 : 0.81
+            opacity: revealStart + (1 - revealStart) * revealProgress
+
+            // A page and its sub-page can change together. Fade once, after the new page is ready.
+            onLocationChanged: {
+                revealPending = animate && completed;
+                if (revealPending)
+                    Qt.callLater(reveal);
+            }
+            onReadyChanged: if (ready && revealPending)
+                Qt.callLater(reveal)
+            onAnimateChanged: if (!animate) {
+                revealPending = false;
+                firstFrame.stop();
+                revealAnimation.stop();
+                revealProgress = 1;
+            }
+            Component.onCompleted: completed = true
+
+            function reveal() {
+                if (!revealPending || !ready)
+                    return;
+                revealPending = false;
+                revealAnimation.stop();
+                revealProgress = 0;
+                firstFrame.restart();
+            }
+
+            // Give a newly loaded page a frame to lay out before starting the fade clock.
+            FrameAnimation {
+                id: firstFrame
+                onTriggered: {
+                    if (currentFrame < 2)
+                        return;
+                    stop();
+                    revealAnimation.start();
+                }
+            }
+
+            NumberAnimation {
+                id: revealAnimation
+                target: pageSlot
+                property: "revealProgress"
+                from: 0
+                to: 1
+                duration: Motion.calm ? 90 : Theme.fast
+                easing.type: Easing.OutQuad
+            }
         }
     }
 }

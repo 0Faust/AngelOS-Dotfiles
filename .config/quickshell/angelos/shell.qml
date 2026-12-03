@@ -113,6 +113,7 @@ ShellRoot {
     ChalkOverlay {}
     ShotPreview {}
     ShotPins {}
+    LiveCropOverlays {}
     KeySheetWindow {}
     WallPickerWindow {}
     SkinPickerWindow {}

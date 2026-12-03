@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Shapes
 import qs.config
 
 // Win98-style bevelled box. raised by default, `sunken` for inputs/pressed.
@@ -16,6 +17,7 @@ Item {
     property int bevel: settingsSkin === "windose" ? Math.max(1, Math.floor(Theme.u / 2)) : Theme.u
     property bool sunken: false
     property bool outline: true
+    property int cornerStep: 0           // optional two-step pixel corners
     property bool prominent: false
     readonly property color relicFrame: prominent ? Theme.relicGold : Theme.relicBronze
     property bool flat: !relic && (settingsSkin === "windose" || p5 || (Theme.zine && !hell))
@@ -51,10 +53,40 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        visible: !root.relic
+        visible: !root.relic && root.cornerStep === 0
         color: root.color
         border.width: root.ob
         border.color: root.edgeColor
+    }
+    Loader {
+        active: !root.relic && root.cornerStep > 0
+        anchors.fill: parent
+        sourceComponent: Shape {
+            ShapePath {
+                fillColor: root.color
+                strokeColor: root.edgeColor
+                strokeWidth: root.ob || -1
+                joinStyle: ShapePath.MiterJoin
+
+                PathPolyline {
+                    path: {
+                        const step = root.cornerStep;
+                        const edge = root.ob / 2;
+                        const w = root.width - 2 * edge;
+                        const h = root.height - 2 * edge;
+                        // Upper-left, then mirror it around the other three corners.
+                        const corner = [[0, 2], [1, 2], [1, 1], [2, 1], [2, 0]];
+                        const reverse = corner.slice().reverse();
+                        const points = corner.map(([x, y]) => Qt.point(edge + x * step, edge + y * step));
+                        return points.concat(
+                            reverse.map(([x, y]) => Qt.point(edge + w - x * step, edge + y * step)),
+                            corner.map(([x, y]) => Qt.point(edge + w - x * step, edge + h - y * step)),
+                            reverse.map(([x, y]) => Qt.point(edge + x * step, edge + h - y * step)),
+                            points[0]);
+                    }
+                }
+            }
+        }
     }
     // Pure QML crisp 16-bit bevels: 1u obsidian outer outline + 1u gold/bronze inner rim (no thick stacked bricks).
     Rectangle {

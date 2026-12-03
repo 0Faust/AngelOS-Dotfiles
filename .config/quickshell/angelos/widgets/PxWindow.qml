@@ -34,6 +34,7 @@ Item {
     property bool maximizable: false
     property bool translucent: true
     property bool compact: false
+    property int cornerStep: 0
     property bool decor: true
     property bool titleRow: true           // false: the bar is bare, the host draws its own (the Halo)
     property bool active: true
@@ -57,6 +58,7 @@ Item {
         id: frame
         visible: !widgetFrame9Slice.visible
         anchors.fill: parent
+        cornerStep: root.cornerStep
         prominent: root.active && (!root.compact || root.relic)
         outline: true
         hell: root.hell
