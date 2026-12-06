@@ -8,6 +8,7 @@ Usage:
   niri-session.py delete <name>    Delete a saved session
 """
 import configparser
+from collections import Counter
 import json
 import os
 import re
@@ -51,7 +52,7 @@ def find_desktop_exec(app_id: str) -> list[str]:
                 cmd = parse_exec(p)
                 if cmd:
                     return cmd
-    # Fallback: match StartupWMClass or basename
+    # Fallback: match basename or StartupWMClass
     for d in DESKTOP_DIRS:
         if not d.is_dir():
             continue
@@ -60,7 +61,25 @@ def find_desktop_exec(app_id: str) -> list[str]:
                 cmd = parse_exec(p)
                 if cmd:
                     return cmd
+    for d in DESKTOP_DIRS:
+        if not d.is_dir():
+            continue
+        for p in d.glob("*.desktop"):
+            wm_class = parse_wm_class(p)
+            if wm_class and wm_class.lower() == low:
+                cmd = parse_exec(p)
+                if cmd:
+                    return cmd
     return [app_id]
+
+
+def parse_wm_class(desktop_file: Path) -> str:
+    cp = configparser.ConfigParser(interpolation=None, strict=False)
+    try:
+        cp.read(desktop_file, encoding="utf-8")
+        return cp.get("Desktop Entry", "StartupWMClass", fallback="").strip()
+    except Exception:
+        return ""
 
 
 def parse_exec(desktop_file: Path) -> list[str]:
@@ -141,23 +160,34 @@ def cmd_restore(name: str) -> int:
     windows = niri_json("windows")
     ws_map = {w["id"]: w for w in workspaces}
 
-    running: dict[int, set[str]] = {}
+    running: dict[int, Counter[str]] = {}
+    known_ids: set[int] = set()
     for win in windows:
+        wid = win.get("id")
+        if wid is not None:
+            known_ids.add(wid)
         ws_idx = ws_map.get(win.get("workspace_id"), {}).get("idx", 1)
         aid = (win.get("app_id") or "").lower()
         if aid:
-            running.setdefault(ws_idx, set()).add(aid)
+            running.setdefault(ws_idx, Counter())[aid] += 1
 
     by_ws: dict[int, list[dict]] = {}
     for item in saved:
         by_ws.setdefault(int(item.get("workspace_idx") or 1), []).append(item)
 
     launched = 0
+    pending: list[tuple[str, int]] = []
     for ws_idx in sorted(by_ws):
-        to_launch = [
-            it for it in by_ws[ws_idx]
-            if (it.get("app_id") or "").lower() not in running.get(ws_idx, set())
-        ]
+        ws_running = running.setdefault(ws_idx, Counter())
+        to_launch: list[dict] = []
+        for it in by_ws[ws_idx]:
+            aid = (it.get("app_id") or "").lower()
+            if not aid:
+                continue
+            if ws_running[aid] > 0:
+                ws_running[aid] -= 1
+                continue
+            to_launch.append(it)
         if not to_launch:
             continue
         subprocess.run(
@@ -179,10 +209,42 @@ def cmd_restore(name: str) -> int:
                     start_new_session=True,
                 )
                 launched += 1
-                running.setdefault(ws_idx, set()).add((it.get("app_id") or "").lower())
+                pending.append(((it.get("app_id") or "").lower(), ws_idx))
             except OSError:
                 continue
             time.sleep(0.15)
+
+    # Relocate slow-starting windows that mapped after we moved to another workspace.
+    if pending:
+        deadline = time.monotonic() + 5.0
+        while pending and time.monotonic() < deadline:
+            time.sleep(0.25)
+            try:
+                cur_ws_map = {w["id"]: w for w in niri_json("workspaces")}
+                cur_windows = niri_json("windows")
+            except Exception:
+                break
+            for win in cur_windows:
+                wid = win.get("id")
+                if wid is None or wid in known_ids:
+                    continue
+                aid = (win.get("app_id") or "").lower()
+                match_idx = next((i for i, (p_aid, _) in enumerate(pending) if p_aid == aid), None)
+                if match_idx is None:
+                    continue
+                known_ids.add(wid)
+                _, target_ws = pending.pop(match_idx)
+                cur_ws = cur_ws_map.get(win.get("workspace_id"), {}).get("idx")
+                if cur_ws != target_ws:
+                    subprocess.run(
+                        [
+                            "niri", "msg", "action", "move-window-to-workspace",
+                            "--window-id", str(wid), "--focus", "false", str(target_ws),
+                        ],
+                        stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL,
+                        check=False,
+                    )
 
     msg = f"Restored '{name}': launched {launched} app(s)"
     print(msg)

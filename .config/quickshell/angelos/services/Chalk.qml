@@ -107,6 +107,10 @@ Singleton {
         stderr: StdioCollector {
             onStreamFinished: root.log = text.trim()
         }
-        onExited: reader.running = true
+        onExited: code => {
+            if (code !== 0)
+                return;
+            reader.running = true;
+        }
     }
 }

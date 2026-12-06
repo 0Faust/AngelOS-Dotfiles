@@ -6,11 +6,6 @@ window-rule {
     min-height 1
 }
 
-window-rule {
-    match app-id="steam" title=r#"^notificationtoasts_\d+_desktop$"#
-    default-floating-position x=10 y=10 relative-to="bottom-right"
-}
-
 // Telegram's photo/video viewer floats; the chat window stays tiled.
 window-rule {
     match app-id=r#"^org\.telegram\.desktop$"# title="^Media viewer$"

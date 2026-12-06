@@ -9,6 +9,12 @@ Widgets.ContextClick {
     acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
     preventStealing: true
     required property color accent
+    property color fillColor: Qt.alpha(accent, 0.13)
+    property color borderColor: Qt.alpha(accent, 0.9)
+    property real cornerRadius: 0
+    property string badgeText: ""
+    property color badgeBg: Qt.alpha("#000000", 0.72)
+    property color badgeFg: "#ffffff"
     property int stroke: 1
     property bool animate: true
     property bool selectionEnabled: true
@@ -75,14 +81,35 @@ Widgets.ContextClick {
         y: bounds.y
         width: bounds.width
         height: bounds.height
+        radius: root.cornerRadius
         visible: opacity > 0
         opacity: root.active ? 1 : 0
-        color: Qt.alpha(root.accent, 0.13)
+        color: root.fillColor
         border.width: root.stroke
-        border.color: Qt.alpha(root.accent, 0.9)
+        border.color: root.borderColor
         Behavior on opacity {
             enabled: root.animate && !root.active
             NumberAnimation { duration: 140; easing.type: Easing.OutQuad }
+        }
+        Rectangle {
+            visible: root.active && root.badgeText !== "" && outline.width > 36 && outline.height > 20
+            anchors.left: parent.left
+            anchors.top: parent.top
+            anchors.margins: 4
+            width: badgeLabel.implicitWidth + 10
+            height: badgeLabel.implicitHeight + 4
+            radius: Math.min(root.cornerRadius, 4)
+            color: root.badgeBg
+            border.width: 1
+            border.color: root.borderColor
+            Text {
+                id: badgeLabel
+                anchors.centerIn: parent
+                text: root.badgeText
+                color: root.badgeFg
+                font.pixelSize: 11
+                font.bold: true
+            }
         }
     }
 }

@@ -603,16 +603,20 @@ Singleton {
         }
     }
     function forget(id) {
-        const o = Object.assign({}, origin);
-        delete o[id];
-        origin = o;
-        const s = Object.assign({}, shots);
-        if (s[id]) {
-            Quickshell.execDetached(["rm", "-f", String(s[id]).replace("file://", "")]);
-            delete s[id];
+        if (id in origin) {
+            const o = Object.assign({}, origin);
+            delete o[id];
+            origin = o;
         }
-        shots = s;
-        order = order.filter(x => x !== id);
+        if (id in shots) {
+            const s = Object.assign({}, shots);
+            if (s[id])
+                Quickshell.execDetached(["rm", "-f", String(s[id]).replace("file://", "")]);
+            delete s[id];
+            shots = s;
+        }
+        if (order.indexOf(id) >= 0)
+            order = order.filter(x => x !== id);
         if (hidden[id]) {
             const h = Object.assign({}, hidden);
             delete h[id];
@@ -623,6 +627,16 @@ Singleton {
             delete t[id];
             _to = t;
         }
+    }
+    function _leaveHidden(ws, from) {
+        if (Niri.overviewOpen)
+            return;
+        const list = Niri.allWorkspaces.filter(x => x.output === ws.output && !Niri.isHidden(x));
+        const down = !from || from.idx < ws.idx;
+        const next = down ? list.find(x => x.idx > ws.idx) : list.slice().reverse().find(x => x.idx < ws.idx);
+        const to = next || list.slice().reverse().find(x => x.idx < ws.idx) || list[0];
+        if (to)
+            Niri.focusWorkspace(to.id);
     }
     Connections {
         target: Niri
@@ -636,14 +650,7 @@ Singleton {
         // the last); in the overview it may be looked at — what is focused there when the
         // overview closes comes back
         function onHiddenActivated(ws, from) {
-            if (Niri.overviewOpen)
-                return;
-            const list = Niri.allWorkspaces.filter(x => x.output === ws.output && !Niri.isHidden(x));
-            const down = !from || from.idx < ws.idx;
-            const next = down ? list.find(x => x.idx > ws.idx) : list.slice().reverse().find(x => x.idx < ws.idx);
-            const to = next || list.slice().reverse().find(x => x.idx < ws.idx) || list[0];
-            if (to)
-                Niri.focusWorkspace(to.id);
+            root._leaveHidden(ws, from);
         }
         function onOverviewOpenChanged() {
             if (Niri.overviewOpen)
@@ -654,7 +661,7 @@ Singleton {
             else
                 for (const ws of Niri.allWorkspaces)
                     if (Niri.isHidden(ws) && ws.is_active)
-                        root.onHiddenActivated(ws, null);
+                        root._leaveHidden(ws, null);
         }
         function onWindowClosed(id) {
             root.forget(id);
@@ -717,21 +724,30 @@ Singleton {
         saveLater.restart()
     onHiddenChanged: if (_loaded)
         saveLater.restart()
+    property bool _savePending: false
+    function _flushSave() {
+        if (saver.running) {
+            _savePending = true;
+            return;
+        }
+        _savePending = false;
+        saver.command = ["sh", "-c", 'mkdir -p "$1" && printf "%s" "$2" > "$3.tmp" && mv "$3.tmp" "$3"', "sh", root.dir, JSON.stringify({
+                "shots": root.shots,
+                "origin": root.origin,
+                "order": root.order,
+                "hidden": root.hidden
+            }), root.stateFile];
+        saver.running = true;
+    }
     Timer {
         id: saveLater
         interval: 300
-        onTriggered: {
-            saver.command = ["sh", "-c", 'mkdir -p "$1" && printf "%s" "$2" > "$3.tmp" && mv "$3.tmp" "$3"', "sh", root.dir, JSON.stringify({
-                    "shots": root.shots,
-                    "origin": root.origin,
-                    "order": root.order,
-                    "hidden": root.hidden
-                }), root.stateFile];
-            saver.running = true;
-        }
+        onTriggered: root._flushSave()
     }
     Process {
         id: saver
+        onExited: if (root._savePending)
+            Qt.callLater(root._flushSave)
     }
     Process {
         id: loader

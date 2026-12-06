@@ -113,7 +113,11 @@ Singleton {
     }
     Process {
         id: keyWriter
-        onExited: keyReader.running = true
+        onExited: code => {
+            if (code !== 0)
+                return;
+            keyReader.running = true;
+        }
     }
 
     // a manual stream (no OBS to say it's live) and the preview hear the mic straight away

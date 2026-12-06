@@ -67,12 +67,20 @@ Scope {
         }
     }
 
-    PanelWindow {
-        id: win
+    Linger {
+        id: winKeep
+        when: root.shown
+        ms: Math.max(400, Motion.ms(Theme.fast) + 100)
+    }
 
-        readonly property string pos: Config.voxtype.position || "bottom-center"
-        screen: Shell.focusedScreen
-        visible: root.shown || fade.running
+    LazyLoader {
+        active: winKeep.alive
+        PanelWindow {
+            id: win
+
+            readonly property string pos: Config.voxtype.position || "bottom-center"
+            screen: Shell.focusedScreen
+            visible: root.shown || fade.running
         anchors.top: Place.top(pos)
         anchors.bottom: Place.bottom(pos)
         anchors.left: Place.left(pos)
@@ -291,5 +299,6 @@ Scope {
         }
 
         RightClickGuard {}
+        }
     }
 }

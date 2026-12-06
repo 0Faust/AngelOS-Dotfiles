@@ -93,12 +93,12 @@ Scope {
                     x: win.u * 5
                     y: win.u * 4
                     width: parent.width - win.u * 10
-                    height: Math.max(title.implicitHeight, search.visible ? search.height : 0)
+                    height: Math.max(title.implicitHeight, searchTools.visible ? searchTools.height : 0)
                     Row {
                         id: title
                         anchors.left: parent.left
-                        anchors.right: search.visible ? search.left : parent.right
-                        anchors.rightMargin: search.visible ? win.u * 4 : 0
+                        anchors.right: searchTools.visible ? searchTools.left : parent.right
+                        anchors.rightMargin: searchTools.visible ? win.u * 4 : 0
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: win.u * 2
                         clip: true
@@ -123,18 +123,45 @@ Scope {
                             text: win.open ? I18n.t("Esc — закрыть · менять в Настройках → Клавиатура", "Esc closes · change them in Settings → Keyboard") : I18n.t("отпусти Win — исчезнет · Win+/ — оставить с поиском", "let Win go to hide · Win+/ keeps it, with a search")
                         }
                     }
-                    PxField {
-                        id: search
+                    Row {
+                        id: searchTools
                         visible: win.open
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
-                        width: win.u * 90
-                        icon: "search"
-                        placeholder: I18n.t("Найти действие или клавишу", "Find an action or a key")
-                        onEdited: win.query = text
-                        Component.onCompleted: if (win.open)
-                            input.forceActiveFocus()
-                        Keys.onEscapePressed: KeySheet.close()
+                        spacing: win.u * 2
+                        PxField {
+                            id: search
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: win.u * 86
+                            icon: "search"
+                            placeholder: I18n.t("Найти действие или клавишу", "Find an action or a key")
+                            onEdited: win.query = text
+                            Component.onCompleted: if (win.open)
+                                input.forceActiveFocus()
+                            Keys.onEscapePressed: KeySheet.close()
+                        }
+                        PxButton {
+                            visible: win.query !== ""
+                            anchors.verticalCenter: parent.verticalCenter
+                            compact: true
+                            icon: "close"
+                            Accessible.name: I18n.t("Очистить поиск", "Clear search")
+                            onClicked: {
+                                search.text = "";
+                                win.query = "";
+                                search.input.forceActiveFocus();
+                            }
+                        }
+                        PxButton {
+                            anchors.verticalCenter: parent.verticalCenter
+                            compact: true
+                            icon: "gear"
+                            Accessible.name: I18n.t("Настройки клавиатуры", "Keyboard settings")
+                            onClicked: {
+                                KeySheet.close();
+                                Shell.openSettings("keyboard");
+                            }
+                        }
                     }
                 }
 
@@ -204,23 +231,52 @@ Scope {
                                         required property var modelData
                                         width: card.width
                                         height: Math.max(cap.height, lab.implicitHeight) + 2
-                                        // the key, as a little keycap
-                                        Rectangle {
+                                        // split combo on "+" into individual keycap pills
+                                        Row {
                                             id: cap
-                                            width: Math.min(capText.implicitWidth + win.u * 3, Math.floor(row.width * 0.55))
-                                            height: capText.implicitHeight + win.u
-                                            color: Theme.sunken
-                                            border.width: 1
-                                            border.color: Theme.relic ? Theme.relicBronze : Theme.edge
-                                            PxText {
-                                                id: capText
-                                                anchors.centerIn: parent
-                                                width: Math.min(implicitWidth, parent.width - win.u * 2)
-                                                horizontalAlignment: Text.AlignHCenter
-                                                elide: Text.ElideRight
-                                                kind: "tiny"
-                                                color: Theme.relic ? Theme.relicInk : Theme.text
-                                                text: row.modelData.keys
+                                            readonly property var parts: String(row.modelData.keys || "").split(/\s*\+\s*/).filter(Boolean)
+                                            width: Math.min(implicitWidth, Math.floor(row.width * 0.55))
+                                            height: Math.max(win.u * 9, implicitHeight)
+                                            spacing: win.u
+                                            clip: true
+                                            Repeater {
+                                                model: cap.parts.length ? cap.parts : [row.modelData.keys]
+                                                Row {
+                                                    id: tok
+                                                    required property string modelData
+                                                    required property int index
+                                                    anchors.verticalCenter: parent.verticalCenter
+                                                    spacing: win.u
+                                                    PxText {
+                                                        visible: tok.index > 0
+                                                        anchors.verticalCenter: parent.verticalCenter
+                                                        kind: "tiny"
+                                                        dim: true
+                                                        text: "+"
+                                                    }
+                                                    Rectangle {
+                                                        width: tokText.implicitWidth + win.u * 3
+                                                        height: tokText.implicitHeight + win.u + 1
+                                                        color: Theme.sunken
+                                                        border.width: 1
+                                                        border.color: Theme.relic ? Theme.relicBronze : Theme.edge
+                                                        Rectangle {
+                                                            anchors.left: parent.left
+                                                            anchors.right: parent.right
+                                                            anchors.bottom: parent.bottom
+                                                            anchors.margins: 1
+                                                            height: 1
+                                                            color: Theme.relic ? Qt.alpha(Theme.relicGold, 0.35) : Theme.lo
+                                                        }
+                                                        PxText {
+                                                            id: tokText
+                                                            anchors.centerIn: parent
+                                                            kind: "tiny"
+                                                            color: Theme.relic ? Theme.relicInk : Theme.text
+                                                            text: tok.modelData
+                                                        }
+                                                    }
+                                                }
                                             }
                                         }
                                         PxText {
@@ -236,6 +292,18 @@ Scope {
                                 }
                             }
                         }
+                    }
+                }
+                // subtle bottom fade cue when more shortcut groups sit below the fold
+                Rectangle {
+                    visible: flick.contentHeight > flick.height && flick.contentY < flick.contentHeight - flick.height - win.u * 2
+                    anchors.left: flick.left
+                    anchors.right: flick.right
+                    anchors.bottom: flick.bottom
+                    height: win.u * 12
+                    gradient: Gradient {
+                        GradientStop { position: 0.0; color: "transparent" }
+                        GradientStop { position: 1.0; color: Qt.alpha(Theme.face, 0.92) }
                     }
                 }
                 PxText {

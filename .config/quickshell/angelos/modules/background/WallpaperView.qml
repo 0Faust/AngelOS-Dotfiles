@@ -260,34 +260,10 @@ Item {
         onStatusChanged: if (status === Image.Error)
             Wallpapers.fit(path)
     }
-    Image {
-        id: toImg
-        property string path
-        // a layered scene's still: its neutral frame, cut to the scene's view and drawn pixel
-        // for pixel as SceneWall draws it, so the scene takes over without a jump
-        readonly property var sceneRect: root.sceneView(path)
-        anchors.fill: parent
-        fillMode: Image.PreserveAspectCrop
-        sourceSize: sceneRect ? undefined : Qt.size(Math.ceil(root.width * root.dpr), Math.ceil(root.height * root.dpr))
-        sourceClipRect: sceneRect || Qt.rect(0, 0, 0, 0)
-        asynchronous: true
-        cache: true
-        smooth: !sceneRect
-        visible: false
-        onStatusChanged: {
-            if (status === Image.Error)
-                Wallpapers.fit(path);
-            else if (status === Image.Ready && root.waitingForLoad) {
-                root.waitingForLoad = false;
-                anim.start();
-            }
-        }
-    }
-
     ShaderEffectSource {
         id: fromSrc
         textureSize: Qt.size(Math.ceil(root.width * root.dpr), Math.ceil(root.height * root.dpr))
-        sourceItem: fromImg
+        sourceItem: root.progress < 1 ? fromImg : null
         hideSource: true
         live: root.progress < 1
         visible: false
@@ -295,9 +271,9 @@ Item {
     ShaderEffectSource {
         id: toSrc
         textureSize: Qt.size(Math.ceil(root.width * root.dpr), Math.ceil(root.height * root.dpr))
-        sourceItem: toImg
-        hideSource: true
-        live: true
+        sourceItem: (root.progress < 1 || live.visible) ? toImg : null
+        hideSource: false
+        live: root.progress < 1 || toImg.status === Image.Loading
         visible: false
     }
 
@@ -326,12 +302,39 @@ Item {
             fragmentShader: Qt.resolvedUrl("../../shaders/hell_backdrop.frag.qsb")
         }
 
-        // the transition, and at rest the still picture (p >= 1 draws just toTex) whenever
-        // LiveWall doesn't cover it: live off, hell, no mask yet, nothing alive in the picture
-        // (#98, #100). Off only under a drawn LiveWall: no second full-screen pass under it
+        // at rest on a static wallpaper: render toImg directly without keeping a full-screen FBO or running the transition shader
+        Image {
+            id: toImg
+            property string path
+            // a layered scene's still: its neutral frame, cut to the scene's view and drawn pixel
+            // for pixel as SceneWall draws it, so the scene takes over without a jump
+            readonly property var sceneRect: root.sceneView(path)
+            anchors.fill: parent
+            fillMode: Image.PreserveAspectCrop
+            sourceSize: sceneRect ? undefined : Qt.size(Math.ceil(root.width * root.dpr), Math.ceil(root.height * root.dpr))
+            sourceClipRect: sceneRect || Qt.rect(0, 0, 0, 0)
+            asynchronous: true
+            cache: true
+            smooth: !sceneRect
+            visible: root.progress >= 1 && !live.visible && !sceneWall.covers
+            onStatusChanged: {
+                if (status === Image.Error)
+                    Wallpapers.fit(path);
+                else if (status === Image.Ready) {
+                    if (toSrc.sourceItem === toImg)
+                        toSrc.scheduleUpdate();
+                    if (root.waitingForLoad) {
+                        root.waitingForLoad = false;
+                        anim.start();
+                    }
+                }
+            }
+        }
+
+        // active transition pass only while progress < 1
         ShaderEffect {
             anchors.fill: parent
-            visible: root.progress < 1 || !(live.visible || sceneWall.covers)
+            visible: root.progress < 1
             property var fromTex: fromSrc
             property var toTex: toSrc
             property real progress: root.progress

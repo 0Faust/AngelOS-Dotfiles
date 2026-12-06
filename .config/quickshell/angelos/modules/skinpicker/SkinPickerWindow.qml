@@ -18,12 +18,28 @@ Scope {
             id: win
             readonly property int u: Theme.u
             readonly property var skins: ["relic", "serp", "classic", "goldengate", "win10", "windose", "stream"]
+            readonly property int cols: Math.max(2, Math.min(4, Math.floor((width - u * 28) / (u * 96))))
             property int cursor: Math.max(0, skins.indexOf(Config.settingsUi.skin || "classic"))
 
             function pick(id) {
                 GoldenGate.setSkin(id);
                 Config.settingsUi.skinChosen = true;
                 Shell.skinPickerOpen = false;
+            }
+            function moveVertical(delta) {
+                const n = skins.length;
+                const next = cursor + delta * cols;
+                if (next >= 0 && next < n) {
+                    cursor = next;
+                    return;
+                }
+                const col = cursor % cols;
+                if (delta > 0) {
+                    cursor = col;
+                } else {
+                    const lastRowStart = Math.floor((n - 1) / cols) * cols;
+                    cursor = Math.min(n - 1, lastRowStart + col);
+                }
             }
 
             screen: Shell.focusedScreen
@@ -41,11 +57,37 @@ Scope {
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
 
             Rectangle {
+                id: backdrop
                 anchors.fill: parent
                 color: Qt.alpha("#000000", 0.5)
                 MouseArea {
                     anchors.fill: parent
                     onClicked: Shell.skinPickerOpen = false
+                }
+            }
+            ParallelAnimation {
+                running: true
+                NumberAnimation {
+                    target: backdrop
+                    property: "opacity"
+                    from: 0
+                    to: 1
+                    duration: Motion.calm ? 0 : 140
+                }
+                NumberAnimation {
+                    target: sheet
+                    property: "opacity"
+                    from: 0
+                    to: 1
+                    duration: Motion.calm ? 0 : 160
+                }
+                NumberAnimation {
+                    target: sheetRise
+                    property: "y"
+                    from: win.u * 14
+                    to: 0
+                    duration: Motion.calm ? 0 : 180
+                    easing.type: Easing.OutCubic
                 }
             }
 
@@ -67,12 +109,19 @@ Scope {
             }
             Shortcut {
                 sequence: "Up"
-                onActivated: win.cursor = (win.cursor + win.skins.length - 4) % win.skins.length
+                onActivated: win.moveVertical(-1)
             }
             Shortcut {
                 sequence: "Down"
-                onActivated: win.cursor = (win.cursor + 4) % win.skins.length
+                onActivated: win.moveVertical(1)
             }
+            Shortcut { sequence: "1"; onActivated: win.pick(win.skins[0]) }
+            Shortcut { sequence: "2"; onActivated: win.pick(win.skins[1]) }
+            Shortcut { sequence: "3"; onActivated: win.pick(win.skins[2]) }
+            Shortcut { sequence: "4"; onActivated: win.pick(win.skins[3]) }
+            Shortcut { sequence: "5"; onActivated: win.pick(win.skins[4]) }
+            Shortcut { sequence: "6"; onActivated: win.pick(win.skins[5]) }
+            Shortcut { sequence: "7"; onActivated: win.pick(win.skins[6]) }
 
             PxBox {
                 id: sheet
@@ -81,6 +130,9 @@ Scope {
                 height: Math.min(parent.height - win.u * 20, head.height + grid.implicitHeight + win.u * 16)
                 prominent: Theme.relic
                 shadow: true
+                transform: Translate {
+                    id: sheetRise
+                }
 
                 Image {
                     visible: Theme.relic
@@ -126,7 +178,7 @@ Scope {
                             kind: "tiny"
                             dim: true
                             elide: Text.ElideRight
-                            text: I18n.t("←→ и Enter · Esc — закрыть", "←→ & Enter · Esc closes")
+                            text: I18n.t("←→, 1–7 и Enter · Esc — закрыть", "←→, 1–7 & Enter · Esc closes")
                         }
                     }
                     PxButton {
@@ -154,7 +206,7 @@ Scope {
                     x: win.u * 6
                     anchors.top: head.bottom
                     anchors.topMargin: win.u * 5
-                    columns: 4
+                    columns: win.cols
                     spacing: win.u * 4
                     Repeater {
                         model: win.skins
@@ -163,6 +215,7 @@ Scope {
                             required property string modelData
                             required property int index
                             readonly property bool focused: index === win.cursor
+                            readonly property bool hasBoundWall: WallPicker.bindBySkin && !!WallPicker.skinWalls[modelData]
                             width: card.implicitWidth
                             height: card.implicitHeight
                             SettingsSkinCard {
@@ -171,12 +224,45 @@ Scope {
                                 skin: cell.modelData
                                 onPicked: Shell.skinPickerOpen = false
                             }
+                            HoverHandler {
+                                onHoveredChanged: if (hovered)
+                                    win.cursor = cell.index
+                            }
                             Rectangle {
                                 visible: cell.focused
                                 anchors.fill: parent
                                 color: "transparent"
                                 border.width: win.u * 2
                                 border.color: Theme.relic ? Theme.relicGold : Theme.accent
+                            }
+                            Rectangle {
+                                anchors.left: parent.left
+                                anchors.top: parent.top
+                                anchors.margins: win.u * 2
+                                width: win.u * 8
+                                height: win.u * 8
+                                color: Qt.alpha(Theme.face, 0.88)
+                                border.width: 1
+                                border.color: cell.focused ? (Theme.relic ? Theme.relicGold : Theme.accent) : Theme.edge
+                                PxText {
+                                    anchors.centerIn: parent
+                                    kind: "tiny"
+                                    font.bold: cell.focused
+                                    color: cell.focused ? (Theme.relic ? Theme.relicGold : Theme.accent) : Theme.textDim
+                                    text: String(cell.index + 1)
+                                }
+                            }
+                            Rectangle {
+                                visible: cell.hasBoundWall
+                                anchors.right: parent.right
+                                anchors.top: parent.top
+                                anchors.margins: win.u * 3
+                                width: win.u * 4
+                                height: win.u * 4
+                                radius: width / 2
+                                color: Theme.relic ? Theme.relicGold : Theme.accent
+                                border.width: 1
+                                border.color: Theme.face
                             }
                         }
                     }

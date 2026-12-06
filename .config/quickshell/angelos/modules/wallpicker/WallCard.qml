@@ -106,6 +106,13 @@ Item {
         color: Qt.alpha(Theme.face, 0.85)
         border.width: 1
         border.color: card.fav ? (Theme.relic ? Theme.relicGold : Theme.accent) : Theme.edge
+        scale: favMouse.pressed ? 0.85 : favMouse.containsMouse ? 1.12 : 1.0
+        Behavior on scale {
+            NumberAnimation {
+                duration: Motion.calm ? 0 : 120
+                easing.type: Easing.OutBack
+            }
+        }
         PxText {
             anchors.centerIn: parent
             kind: "tiny"

@@ -139,17 +139,39 @@ Scope {
                     readonly property var app: DesktopEntries.heuristicLookup(entry.appId)
                     readonly property int maxX: Math.max(0, win.screenWidth - width - win.shadow)
                     readonly property int maxY: Math.max(0, win.screenHeight - height - win.shadow)
+                    readonly property bool chromeActive: cardHover.hovered || drag.pressed || grip.pressed || obsButton.hovered || editButton.hovered
                     x: Math.round(Math.max(0, Math.min(win.placeX, maxX)))
                     y: Math.round(Math.max(0, Math.min(win.placeY, maxY)))
                     width: win.previewWidth + inset * 2
                     height: chrome.height + picture.height + grip.height + inset * 2
+                    prominent: Theme.relic
+                    edgeColor: obsButton.checked ? Theme.danger : Theme.relic ? Theme.relicGold : Serp.on ? Serp.accent : Theme.edge
                     shadow: true
+
+                    HoverHandler {
+                        id: cardHover
+                    }
 
                     Rectangle {
                         id: chrome
                         width: parent.width
                         height: actions.buttonSize + win.u * 2
-                        color: Theme.menuHeader
+                        color: Theme.relic ? Theme.faceAlt : Serp.on ? Serp.base : Theme.menuHeader
+                        opacity: card.chromeActive ? 1.0 : 0.42
+                        Behavior on opacity {
+                            NumberAnimation {
+                                duration: Motion.calm ? 0 : 180
+                                easing.type: Easing.OutCubic
+                            }
+                        }
+                        Rectangle {
+                            visible: Theme.relic
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.bottom: parent.bottom
+                            height: 1
+                            color: Qt.alpha(Theme.relicGold, 0.6)
+                        }
 
                         IconImage {
                             id: appIcon
@@ -265,6 +287,19 @@ Scope {
                             text: feed.failed || image.status === Image.Error
                                 ? I18n.t("Нет кадра", "No frame") : "…"
                         }
+                        // always-visible cast indicator pip when exposed to OBS
+                        Rectangle {
+                            visible: obsButton.checked
+                            anchors.right: parent.right
+                            anchors.top: parent.top
+                            anchors.margins: win.u * 2
+                            width: win.u * 4
+                            height: width
+                            radius: width / 2
+                            color: Theme.danger
+                            border.width: 1
+                            border.color: Theme.face
+                        }
                     }
 
                     MouseArea {
@@ -274,6 +309,13 @@ Scope {
                         anchors.top: picture.bottom
                         width: win.u * 13
                         height: win.u * 9
+                        opacity: card.chromeActive ? 1.0 : 0.32
+                        Behavior on opacity {
+                            NumberAnimation {
+                                duration: Motion.calm ? 0 : 180
+                                easing.type: Easing.OutCubic
+                            }
+                        }
                         hoverEnabled: true
                         preventStealing: true
                         cursorShape: Qt.SizeFDiagCursor

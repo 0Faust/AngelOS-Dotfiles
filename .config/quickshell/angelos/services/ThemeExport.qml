@@ -38,11 +38,11 @@ Singleton {
         debounce.restart()
     Component.onCompleted: listEntries.running = true
 
-    // first render once settings are loaded
+    // first render once settings are loaded (fallback only if debounce did not already render)
     Timer {
         running: Config.ready
         interval: 1200
-        onTriggered: root.apply()
+        onTriggered: root.sync(false)
     }
 
     // render now, even when nothing changed (Settings → Appearance → apply)

@@ -37,7 +37,15 @@ PUSH=1
 
 say() { printf '» %s\n' "$*"; }
 die() { printf '✕ %s\n' "$*" >&2; exit "${2:-1}"; }
-norm() { local u="${1%.git}"; printf '%s' "${u%/}"; }
+norm() {
+  local u="${1%/}"
+  u="${u%.git}"
+  case "$u" in
+    git@github.com:*) u="https://github.com/${u#git@github.com:}" ;;
+    ssh://git@github.com/*) u="https://github.com/${u#ssh://git@github.com/}" ;;
+  esac
+  printf '%s' "$u"
+}
 
 REPO="$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel 2>/dev/null || echo "${ANGELOS_REPO:-$HOME/AngelOS-Dotfiles}")"
 [[ -d "$REPO/.git" ]] || die "$REPO — не репозиторий dotfiles" 2
@@ -172,6 +180,10 @@ TMP="$(mktemp -d /tmp/angelos-sync.XXXXXX)"
 trap 'rm -rf "$TMP"' EXIT
 
 BEFORE="$(git -C "$REPO" rev-parse HEAD)"
+AM_EXCLUDES=()
+for d in $DROPPED; do
+  AM_EXCLUDES+=(--exclude="$d/*" --exclude="$d")
+done
 applied=0
 skipped=0
 for c in "${PICKS[@]}"; do
@@ -183,7 +195,7 @@ for c in "${PICKS[@]}"; do
     skipped=$((skipped + 1))
     continue
   fi
-  if ! git -C "$REPO" am -3 --empty=drop -q "$TMP/one.patch" >"$TMP/am.log" 2>&1; then
+  if ! git -C "$REPO" am -3 --empty=drop -q "${AM_EXCLUDES[@]}" "$TMP/one.patch" >"$TMP/am.log" 2>&1; then
     git -C "$REPO" am --abort 2>/dev/null || true
     git -C "$REPO" reset -q --hard "$BEFORE"
     sed -n 's/^error: //p' "$TMP/am.log" | head -5 | sed 's/^/      /'
@@ -203,7 +215,7 @@ if ((applied == 0)); then
   exit 0
 fi
 
-# the repo's own check: a fork that installs itself must still parse
+# the repo's own checks: a fork that installs itself must still parse
 CHECK="$REPO/.config/quickshell/angelos/scripts/qml-check.sh"
 if [[ -f "$CHECK" ]]; then
   if bash "$CHECK" >"$TMP/check.log" 2>&1; then
@@ -212,6 +224,32 @@ if [[ -f "$CHECK" ]]; then
   else
     tail -5 "$TMP/check.log" | sed 's/^/      /'
     die "qml-check не прошёл — не пушу. Откатить: git -C $REPO reset --hard $BEFORE" 5
+  fi
+fi
+
+if command -v python3 >/dev/null 2>&1; then
+  mapfile -t PY_FILES < <(find "$REPO/.config/quickshell/angelos/scripts" -maxdepth 1 -type f -name '*.py' 2>/dev/null)
+  if ((${#PY_FILES[@]})); then
+    if python3 -m py_compile "${PY_FILES[@]}" >"$TMP/py.log" 2>&1; then
+      say "py_compile: ok (${#PY_FILES[@]} scripts)"
+    else
+      tail -5 "$TMP/py.log" | sed 's/^/      /'
+      die "py_compile не прошёл — не пушу. Откатить: git -C $REPO reset --hard $BEFORE" 5
+    fi
+  fi
+fi
+
+if command -v niri >/dev/null 2>&1 && [[ -d "$REPO/.config/niri" ]]; then
+  mkdir -p "$TMP/niri-home/.config"
+  cp -r "$REPO/.config/niri" "$TMP/niri-home/.config/"
+  while IFS= read -r -d '' f; do
+    sed -i "s#@HOME@#$TMP/niri-home#g" "$f"
+  done < <(grep -rlZF '@HOME@' "$TMP/niri-home/.config/niri" 2>/dev/null || true)
+  if HOME="$TMP/niri-home" XDG_CONFIG_HOME="$TMP/niri-home/.config" niri validate -c "$TMP/niri-home/.config/niri/config.kdl" >"$TMP/niri.log" 2>&1; then
+    say "niri validate: ok"
+  else
+    tail -5 "$TMP/niri.log" | sed 's/^/      /'
+    die "niri validate не прошёл — не пушу. Откатить: git -C $REPO reset --hard $BEFORE" 5
   fi
 fi
 

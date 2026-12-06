@@ -253,7 +253,13 @@ Variants {
                 anchors.fill: parent
                 hoverEnabled: win.sparkles
                 selectionEnabled: !Niri.overviewOpen
-                accent: Theme.hell ? Theme.hellAccent : Theme.accent
+                accent: Theme.hell ? Theme.hellAccent : Theme.relic ? Theme.relicGold : Serp.on ? Serp.accent : Theme.accent
+                fillColor: Theme.relic && !Theme.hell ? Qt.alpha(Theme.relicCrimson, 0.16) : Qt.alpha(accent, 0.13)
+                borderColor: Qt.alpha(accent, 0.92)
+                cornerRadius: Serp.on ? Serp.radiusSmall : 0
+                badgeText: DesktopWidgets.editMode && DesktopWidgets.selectedUids.length > 0 ? I18n.t(DesktopWidgets.selectedUids.length + " выбрано", DesktopWidgets.selectedUids.length + " selected") : ""
+                badgeBg: Theme.relic ? Theme.faceAlt : Serp.on ? Serp.base : Qt.alpha(Theme.face, 0.9)
+                badgeFg: Theme.relic ? Theme.relicGold : Serp.on ? Serp.text : Theme.text
                 stroke: Math.max(1, Math.round(Theme.u / 2))
                 animate: !Motion.still && StreamMode.effectsOn(win.modelData.name)
 

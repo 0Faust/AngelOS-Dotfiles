@@ -32,7 +32,8 @@ ShaderEffect {
         const i = LiveWalls.info(path);
         return i && i.mask ? "file://" + i.mask : "";
     }
-    onPathChanged: LiveWalls.request(path)
+    onPathChanged: if (LiveWalls.on)
+        LiveWalls.request(path)
 
     property real fade: ready ? 1 : 0
     Behavior on fade {
@@ -61,7 +62,8 @@ ShaderEffect {
     property bool counted: false
     onTimedChanged: count(timed)
     Component.onCompleted: {
-        LiveWalls.request(path);
+        if (LiveWalls.on)
+            LiveWalls.request(path);
         count(timed);
     }
     Component.onDestruction: count(false)
@@ -137,6 +139,10 @@ ShaderEffect {
         target: LiveWalls
         function onPoke(kind) {
             root.begin(kind);
+        }
+        function onOnChanged() {
+            if (LiveWalls.on && root.path)
+                LiveWalls.request(root.path);
         }
     }
     Timer {

@@ -339,20 +339,45 @@ PanelWindow {
                     }
                     // the name over the hovered tile
                     Rectangle {
-                        visible: cell.isHover && !cell.sep && !menu.visible
+                        readonly property bool tipShown: cell.isHover && !cell.sep && !menu.visible
+                        visible: opacity > 0
+                        opacity: tipShown ? 1 : 0
                         anchors.horizontalCenter: parent.horizontalCenter
-                        y: -height - Serp.px(14)
-                        width: tip.implicitWidth + Serp.px(14)
+                        y: -height - Serp.px(tipShown ? 14 : 8)
+                        width: tipRow.implicitWidth + Serp.px(14)
                         height: Serp.px(22)
                         radius: Serp.radiusSmall
                         color: Serp.base
                         border.width: 1
                         border.color: Qt.tint(Serp.base, Qt.alpha(Serp.text, 0.12))  // opaque: blur noise showed through the clear line
-                        SText {
-                            id: tip
+                        Behavior on opacity {
+                            NumberAnimation {
+                                duration: Motion.calm ? 0 : 140
+                                easing.type: Easing.OutCubic
+                            }
+                        }
+                        Behavior on y {
+                            NumberAnimation {
+                                duration: Motion.calm ? 0 : 140
+                                easing.type: Easing.OutCubic
+                            }
+                        }
+                        Row {
+                            id: tipRow
                             anchors.centerIn: parent
-                            text: cell.entry ? cell.entry.name : cell.modelData.id
-                            size: Serp.px(11)
+                            spacing: Serp.px(4)
+                            SText {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: cell.entry ? cell.entry.name : cell.modelData.id
+                                size: Serp.px(11)
+                            }
+                            SText {
+                                visible: cell.ws.length > 1
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: "· " + cell.ws.length
+                                size: Serp.px(10)
+                                dim: true
+                            }
                         }
                     }
                 }
@@ -423,8 +448,32 @@ PanelWindow {
         border.width: 1
         border.color: Qt.tint(Serp.base, Qt.alpha(Serp.text, 0.12))  // opaque: blur noise showed through the clear line
         // the pointer leaving the dock area closes it
-        onVisibleChanged: if (visible)
-            closeTimer.stop()
+        transform: Translate {
+            id: menuRise
+        }
+        ParallelAnimation {
+            id: menuOpenAnim
+            NumberAnimation {
+                target: menu
+                property: "opacity"
+                from: 0
+                to: 1
+                duration: Motion.calm ? 0 : 140
+                easing.type: Easing.OutCubic
+            }
+            NumberAnimation {
+                target: menuRise
+                property: "y"
+                from: Serp.px(6)
+                to: 0
+                duration: Motion.calm ? 0 : 140
+                easing.type: Easing.OutCubic
+            }
+        }
+        onVisibleChanged: if (visible) {
+            closeTimer.stop();
+            menuOpenAnim.restart();
+        }
         Timer {
             id: closeTimer
             interval: 900
@@ -487,7 +536,7 @@ PanelWindow {
             }
             Item_ {
                 icon: "plus"
-                label: "Новое окно"
+                label: I18n.t("Новое окно", "New window")
                 onClicked: {
                     menu.visible = false;
                     win.launch(menu.app);
@@ -495,7 +544,7 @@ PanelWindow {
             }
             Item_ {
                 icon: menu.pinned ? "x" : "star"
-                label: menu.pinned ? "Открепить" : "Закрепить"
+                label: menu.pinned ? I18n.t("Открепить", "Unpin") : I18n.t("Закрепить", "Pin")
                 onClicked: {
                     menu.visible = false;
                     const list = win.pins.slice();
@@ -505,7 +554,7 @@ PanelWindow {
             Item_ {
                 visible: menu.ws.length > 0
                 icon: "circle-x"
-                label: menu.ws.length > 1 ? "Закрыть все окна" : "Закрыть"
+                label: menu.ws.length > 1 ? I18n.t("Закрыть все окна", "Close all windows") : I18n.t("Закрыть", "Close")
                 onClicked: {
                     menu.visible = false;
                     for (const w of menu.ws)

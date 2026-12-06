@@ -14,6 +14,7 @@ on:
       - ".config/**"
       - ".local/**"
       - "install.sh"
+      - "installer/**"
       - ".install"
       - "scripts/**"
       - "packages/**"
@@ -25,6 +26,7 @@ on:
       - ".config/**"
       - ".local/**"
       - "install.sh"
+      - "installer/**"
       - ".install"
       - "scripts/**"
       - "packages/**"
@@ -32,6 +34,10 @@ on:
       - "Pictures/**"
       - ".github/workflows/angelos.yml"
   workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   checks:

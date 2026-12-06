@@ -192,14 +192,14 @@ CatPage {
                     PxText {
                         width: parent.width
                         wrapMode: Text.Wrap
-                        color: Updates.forkError ? Theme.danger : Updates.forkBehind > 0 ? Theme.accent : Theme.toneFor("textDim", parent)
-                        text: Updates.forkChecking ? I18n.t("Проверяю форк…", "Checking the fork…") : Updates.forkCloning ? I18n.t("Скачиваю форк…", "Downloading the fork…") : Updates.forkError ? "✕ " + Updates.forkError : Updates.forkMissing ? I18n.t("Скачайте отдельную копию, чтобы получать обновления форка.", "Download a separate copy to receive fork updates.") : Updates.forkDirty > 0 || Updates.forkAhead > 0 ? I18n.t("В копии форка есть локальные изменения или коммиты: обновление отключено.", "The fork checkout has local changes or commits: updating is disabled.") : Updates.forkBehind > 0 ? I18n.t("Доступно изменений: ", "Changes available: ") + Updates.forkBehind : I18n.t("Новых коммитов в копии форка нет.", "There are no new commits in the fork checkout.")
+                        color: Updates.forkError ? Theme.danger : Updates.forkCanInstall ? Theme.accent : Theme.toneFor("textDim", parent)
+                        text: Updates.forkChecking ? I18n.t("Проверяю форк…", "Checking the fork…") : Updates.forkCloning ? I18n.t("Скачиваю форк…", "Downloading the fork…") : Updates.forkError ? "✕ " + Updates.forkError : Updates.forkMissing ? (Updates.primaryIsFork ? I18n.t("Основной репозиторий уже указывает на 0Faust/AngelOS-Dotfiles — обновления выше идут из форка.", "The primary repository already points to 0Faust/AngelOS-Dotfiles — updates above come from the fork.") : I18n.t("Скачайте отдельную копию, чтобы получать обновления форка.", "Download a separate copy to receive fork updates.")) : Updates.forkDirty > 0 || Updates.forkAhead > 0 ? I18n.t("В копии форка есть локальные изменения или коммиты: обновление отключено.", "The fork checkout has local changes or commits: updating is disabled.") : Updates.forkBehind > 0 ? I18n.t("Доступно изменений: ", "Changes available: ") + Updates.forkBehind : Updates.forkFreshClone ? I18n.t("Форк скачан и готов к установке.", "Fork downloaded and ready to install.") : I18n.t("Новых коммитов в копии форка нет.", "There are no new commits in the fork checkout.")
                     }
                     Flow {
                         width: parent.width
                         spacing: Theme.u * 3
                         PxButton {
-                            visible: Updates.forkMissing
+                            visible: Updates.forkMissing && !Updates.primaryIsFork
                             enabled: !Updates.busy
                             icon: "download"
                             text: I18n.t("Подключить форк", "Connect fork")
@@ -214,10 +214,10 @@ CatPage {
                         }
                         PxButton {
                             visible: !Updates.forkMissing
-                            enabled: !Updates.busy && !Updates.forkBlocked && Updates.forkBehind > 0
-                            accent: Updates.forkBehind > 0
+                            enabled: !Updates.busy && Updates.forkCanInstall
+                            accent: Updates.forkCanInstall
                             icon: "download"
-                            text: Updates.state === "updating" ? I18n.t("обновляю…", "updating…") : I18n.t("Установить обновление форка", "Install fork update")
+                            text: Updates.state === "updating" ? I18n.t("обновляю…", "updating…") : (Updates.forkFreshClone && Updates.forkBehind === 0 ? I18n.t("Установить форк", "Install fork") : I18n.t("Установить обновление форка", "Install fork update"))
                             onClicked: Updates.update(true)
                         }
                     }

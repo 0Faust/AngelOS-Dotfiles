@@ -145,15 +145,19 @@ def main():
                 if e.get(flag) and isinstance(pal.get(key), dict) and pal[key]:
                     p = dict(p, **pal[key])
                     p["gtkSuffix"] = "-dark" if p.get("mode") == "dark" else ""
+            changed = True
             if e.get("template"):
                 src = Path(e["_base"]) / (e.get("variants") or {}).get(p.get("skin") or "", e["template"])
                 dst = Path(os.path.expanduser(e["target"]))
                 dst.parent.mkdir(parents=True, exist_ok=True)
                 out = render(src.read_text(), p)
-                if not dst.exists() or dst.read_text() != out:
+                changed = not dst.exists() or dst.read_text() != out
+                if changed:
                     if dst.suffix == ".kdl" and NIRI in dst.resolve().parents:
                         if write_niri(dst, out):
                             print(f"wrote {dst}")
+                        else:
+                            changed = False
                     else:
                         tmp = dst.with_suffix(dst.suffix + ".angelos-tmp")
                         tmp.write_text(out)
@@ -161,9 +165,10 @@ def main():
                         print(f"wrote {dst}")
                 if dst.name == "angelos.css" and dst.parent.name in ("gtk-3.0", "gtk-4.0"):
                     ensure_gtk_import(dst.parent)
-            for key in ("command", "reload"):
-                if e.get(key):
-                    subprocess.run(["sh", "-c", render(e[key], p, shlex.quote)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
+            if e.get("command"):
+                subprocess.run(["sh", "-c", render(e["command"], p, shlex.quote)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
+            if e.get("reload") and changed:
+                subprocess.run(["sh", "-c", render(e["reload"], p, shlex.quote)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
         except Exception as ex:  # keep going with the other templates
             print(f"{e['id']}: {ex}", file=sys.stderr)
 

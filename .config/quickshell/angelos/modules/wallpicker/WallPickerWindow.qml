@@ -17,6 +17,15 @@ Scope {
         PanelWindow {
             id: win
             readonly property int u: Theme.u
+            readonly property bool typing: mineFilter.input.activeFocus || whQuery.input.activeFocus || ghRepo.input.activeFocus
+            function stepMine(delta) {
+                if (WallPicker.tab !== "mine" || !mine.list.length)
+                    return;
+                const cur = WallPicker.selected ? mine.list.findIndex(p => SceneMaker.pictureOf(p) === WallPicker.selected) : -1;
+                const next = cur < 0 ? 0 : Math.max(0, Math.min(mine.list.length - 1, cur + delta));
+                WallPicker.select(mine.list[next]);
+                mineGrid.positionViewAtIndex(next, GridView.Contain);
+            }
             screen: Shell.screenByName(WallPicker.screenName) || Shell.focusedScreen
             anchors {
                 top: true
@@ -41,7 +50,46 @@ Scope {
             }
             Shortcut {
                 sequences: ["Return", "Enter"]
+                enabled: !win.typing
                 onActivated: WallPicker.applySelected()
+            }
+            Shortcut {
+                sequence: "Tab"
+                enabled: !win.typing
+                onActivated: {
+                    if (WallPicker.tab === "mine") {
+                        WallPicker.tab = "find";
+                        if (!WallPicker.items.length)
+                            WallPicker.search();
+                    } else {
+                        WallPicker.tab = "mine";
+                    }
+                }
+            }
+            Shortcut {
+                sequence: "Left"
+                enabled: !win.typing && WallPicker.tab === "mine"
+                onActivated: win.stepMine(-1)
+            }
+            Shortcut {
+                sequence: "Right"
+                enabled: !win.typing && WallPicker.tab === "mine"
+                onActivated: win.stepMine(1)
+            }
+            Shortcut {
+                sequence: "Up"
+                enabled: !win.typing && WallPicker.tab === "mine"
+                onActivated: win.stepMine(-mine.cols)
+            }
+            Shortcut {
+                sequence: "Down"
+                enabled: !win.typing && WallPicker.tab === "mine"
+                onActivated: win.stepMine(mine.cols)
+            }
+            Shortcut {
+                sequence: "F"
+                enabled: !win.typing && WallPicker.selected !== ""
+                onActivated: WallPicker.toggleFav(WallPicker.selected)
             }
 
             PxBox {
@@ -163,7 +211,8 @@ Scope {
                                 set[p.slice(0, p.lastIndexOf("/"))] = true;
                         return Object.keys(set).sort();
                     }
-                    readonly property int cell: Math.floor(width / Math.max(3, Math.floor(width / (win.u * 62))))
+                    readonly property int cols: Math.max(3, Math.floor(width / (win.u * 62)))
+                    readonly property int cell: Math.floor(width / cols)
                     Row {
                         id: mineBar
                         spacing: win.u * 2
@@ -182,6 +231,7 @@ Scope {
                             onActivated: v => mine.folder = v
                         }
                         PxField {
+                            id: mineFilter
                             width: win.u * 70
                             icon: "search"
                             placeholder: I18n.t("Имя файла", "File name")
@@ -190,14 +240,14 @@ Scope {
                         PxButton {
                             compact: true
                             checked: mine.favOnly
-                            text: "★ " + I18n.t("Избранные", "Favorites")
+                            text: "★ " + I18n.t("Избранные", "Favorites") + (WallPicker.favorites.length > 0 ? " (" + WallPicker.favorites.length + ")" : "")
                             onClicked: mine.favOnly = !mine.favOnly
                         }
                         PxText {
                             anchors.verticalCenter: parent.verticalCenter
                             kind: "tiny"
                             dim: true
-                            text: I18n.t("клик — выбрать, двойной — поставить", "click picks, double-click puts up")
+                            text: I18n.t("←→ выбрать · F ★ · ⏎ поставить", "←→ pick · F ★ · ⏎ apply")
                         }
                     }
                     // only the cards in view exist (1000+ wallpapers): a GridView, the recent ones its header
@@ -251,6 +301,17 @@ Scope {
                             acceptedDevices: PointerDevice.AllDevices
                             onWheel: e => mineGrid.contentY = Math.max(mineGrid.originY, Math.min(mineGrid.originY + mineGrid.contentHeight - mineGrid.height, mineGrid.contentY - e.angleDelta.y))
                         }
+                    }
+                    PxText {
+                        anchors.centerIn: mineGrid
+                        visible: mine.list.length === 0
+                        width: Math.min(mineGrid.width - win.u * 12, win.u * 200)
+                        horizontalAlignment: Text.AlignHCenter
+                        wrapMode: Text.Wrap
+                        dim: true
+                        text: mine.favOnly
+                            ? I18n.t("Нет избранных обоев — нажми ★ на карточке или клавишу F", "No favorite wallpapers yet — click ★ on a card or press F")
+                            : I18n.t("Ничего не нашлось", "Nothing found")
                     }
                 }
 
@@ -383,6 +444,16 @@ Scope {
                                 onClicked: WallPicker.setBindBySkin(!WallPicker.bindBySkin)
                             }
                         }
+                        PxText {
+                            visible: WallPicker.bindBySkin
+                            width: parent.width
+                            elide: Text.ElideRight
+                            kind: "tiny"
+                            color: Theme.relic ? Theme.relicGold : Theme.accent
+                            readonly property string curSkin: Config.settingsUi.skin || "classic"
+                            readonly property string boundWall: WallPicker.skinWalls[curSkin] || ""
+                            text: curSkin + " · " + (boundWall ? Wallpapers.wallName(boundWall) : I18n.t("не привязаны", "not bound"))
+                        }
                     }
                     // at the bottom, always in the same place (the column above grows and shrinks)
                     PxButton {
@@ -438,6 +509,7 @@ Scope {
                             height: 1
                         }
                         PxField {
+                            id: whQuery
                             visible: WallPicker.source === "wallhaven"
                             width: win.u * 90
                             icon: "search"
@@ -463,6 +535,7 @@ Scope {
                             }
                         }
                         PxField {
+                            id: ghRepo
                             visible: WallPicker.source === "github"
                             width: win.u * 100
                             icon: "url"

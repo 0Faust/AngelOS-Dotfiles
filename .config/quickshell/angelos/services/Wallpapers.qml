@@ -486,7 +486,7 @@ Singleton {
         id: metaTimer
         interval: 200
         onTriggered: {
-            if (metaReader.running)
+            if (metaReader.running || scanner.running || releaseScanner.running || hellScanner.running)
                 return restart();
             // the releases' pictures too: the wallpaper folder may be another one
             const rel = [];
@@ -725,10 +725,20 @@ Singleton {
         hellScanner.running = true;
     }
 
-    onHeavenDirChanged: scan()
-    onHellOnChanged: scan()
+    onHeavenDirChanged: if (Config.ready)
+        scan()
+    onHellOnChanged: if (Config.ready)
+        scan()
+    Connections {
+        target: Config
+        function onReadyChanged() {
+            if (Config.ready)
+                root.scan();
+        }
+    }
     Component.onCompleted: {
-        scan();
+        if (Config.ready)
+            scan();
         loginSync.restart();
     }
 

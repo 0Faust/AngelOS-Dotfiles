@@ -18,14 +18,18 @@ Singleton {
     readonly property string managedDir: Config.home + "/.local/share/angelos/dotfiles"
     readonly property string forkRepo: Config.home + "/.local/share/angelos/fork-dotfiles"
     property bool forkMissing: true
+    property bool forkFreshClone: false
     property bool forkChecking: false
     property bool forkCloning: false
     property int forkBehind: 0
     property int forkAhead: 0
     property int forkDirty: 0
+    property var forkIncoming: []
     property string forkError: ""
     property string forkNotified: ""
+    readonly property bool primaryIsFork: /(?:^|[:/])0faust\/angelos-dotfiles(?:\.git)?\/?$/i.test(remote)
     readonly property bool forkBlocked: forkMissing || forkDirty > 0 || forkAhead > 0 || !!forkError
+    readonly property bool forkCanInstall: !forkBlocked && (forkBehind > 0 || forkFreshClone)
     property string found: ""                     // repository found on disk
     readonly property string repo: Config.expand(Config.updates.repo) || found
     property string state: "idle"                 // idle | checking | updating | cloning | restoring | done | restored | failed
@@ -55,7 +59,7 @@ Singleton {
     FileView {
         path: Quickshell.shellDir + "/data/release.json"
         printErrors: false
-        watchChanges: true
+        watchChanges: Quickshell.env("ANGELOS_DEV") === "1"
         onFileChanged: reload()
         onLoaded: {
             try {
@@ -235,19 +239,26 @@ Singleton {
         stdout: StdioCollector {
             onStreamFinished: {
                 let missing = false, error = "", behind = 0, ahead = 0, dirty = 0, head = "";
+                const inc = [];
                 for (const line of text.split("\n")) {
                     const parts = line.split(" "), key = parts.shift(), value = parts.join(" ");
                     if (key === "MISSING") missing = true;
                     else if (key === "BEHIND") behind = parseInt(value) || 0;
                     else if (key === "AHEAD") ahead = parseInt(value) || 0;
                     else if (key === "DIRTY") dirty = parseInt(value) || 0;
-                    else if (key === "IN" && !head) head = value.split(" ")[0];
+                    else if (key === "IN") {
+                        inc.push(value);
+                        if (!head) head = value.split(" ")[0];
+                    }
                     else if (key === "ERR") error = root.checkError(value);
                 }
                 root.forkMissing = missing;
+                if (missing)
+                    root.forkFreshClone = false;
                 root.forkBehind = behind;
                 root.forkAhead = ahead;
                 root.forkDirty = dirty;
+                root.forkIncoming = inc;
                 root.forkError = error;
                 if (behind > 0 && head && head !== root.forkNotified && !Shell.dev) {
                     root.forkNotified = head;
@@ -271,6 +282,7 @@ Singleton {
             root.forkCloning = false;
             if (code === 0) {
                 root.forkMissing = false;
+                root.forkFreshClone = true;
                 root.checkFork();
             } else {
                 root.forkError = I18n.t("Не удалось скачать форк: ", "Could not download the fork: ") + output.trim();
@@ -522,6 +534,7 @@ Singleton {
                     root.failure = root._lastSay || I18n.t("код ", "code ") + code;
             }
             if (code === 0 && mode === "update") {
+                root.forkFreshClone = false;
                 root.lastRun = "ok";
                 root.lastStatus = "ok";
                 root.failure = "";

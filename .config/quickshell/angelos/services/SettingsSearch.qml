@@ -41,7 +41,7 @@ Singleton {
     property var keywords: ({})
     FileView {
         path: Quickshell.shellDir + "/data/settings-keywords.json"
-        watchChanges: true
+        watchChanges: Quickshell.env("ANGELOS_DEV") === "1"
         onFileChanged: reload()
         onLoaded: {
             try {
@@ -56,7 +56,7 @@ Singleton {
     property var conceptData: ({})
     FileView {
         path: Quickshell.shellDir + "/data/settings-concepts.json"
-        watchChanges: true
+        watchChanges: Quickshell.env("ANGELOS_DEV") === "1"
         onFileChanged: reload()
         onLoaded: {
             try {

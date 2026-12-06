@@ -6,10 +6,22 @@ set -euo pipefail
 REPO="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)/.config/quickshell/angelos"
 LIVE="${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/angelos"
 DRY_RUN=0
-if [ "${1:-}" = "--dry-run" ]; then
-    DRY_RUN=1
+DO_CHECK=0
+DO_RESTART=0
+while (($#)); do
+    case "$1" in
+        --dry-run) DRY_RUN=1 ;;
+        --check) DO_CHECK=1 ;;
+        --restart) DO_RESTART=1 ;;
+        -h|--help)
+            echo "Usage: sync-live.sh [--dry-run] [--check] [--restart]"
+            exit 0 ;;
+        *)
+            echo "Unknown option: $1" >&2
+            exit 2 ;;
+    esac
     shift
-fi
+done
 
 PROTECTED=(
     "shell.qml"
@@ -52,3 +64,20 @@ while IFS= read -r -d '' src; do
 done < <(find "$REPO" -type f -not -path '*/__pycache__/*' -not -name '*.pyc' -print0)
 
 echo "sync-live: $copied synced, $skipped skipped (protected/live-patched)"
+
+if [ "$DRY_RUN" -eq 0 ] && [ "$DO_CHECK" -eq 1 ]; then
+    if [ -f "$LIVE/scripts/qml-check.sh" ]; then
+        bash "$LIVE/scripts/qml-check.sh" "$LIVE"
+    else
+        echo "sync-live: qml-check.sh not found in $LIVE/scripts" >&2
+        exit 1
+    fi
+fi
+
+if [ "$DRY_RUN" -eq 0 ] && [ "$DO_RESTART" -eq 1 ]; then
+    if [ "$copied" -gt 0 ]; then
+        "$LIVE/bin/angelos" restart
+    else
+        echo "sync-live: nothing changed, restart skipped"
+    fi
+fi

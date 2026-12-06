@@ -90,7 +90,15 @@ own_commits() {
 
 # updates run the repository's installer, so only pull from where this system
 # came from: the official repository or the remote recorded at install time
-norm_url() { local u="${1%/}"; printf '%s' "${u%.git}"; }
+norm_url() {
+  local u="${1%/}"
+  u="${u%.git}"
+  case "$u" in
+    git@github.com:*) u="https://github.com/${u#git@github.com:}" ;;
+    ssh://git@github.com/*) u="https://github.com/${u#ssh://git@github.com/}" ;;
+  esac
+  printf '%s' "$u"
+}
 trusted_remote() {
   local url rec=""
   url="$(git remote get-url origin 2>/dev/null || true)"

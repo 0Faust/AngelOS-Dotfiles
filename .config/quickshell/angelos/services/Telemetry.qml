@@ -81,7 +81,7 @@ Singleton {
 
     FileView {
         path: Quickshell.shellPath("data/sponsor.json")
-        watchChanges: true
+        watchChanges: Quickshell.env("ANGELOS_DEV") === "1"
         onFileChanged: reload()
         onLoaded: {
             try {

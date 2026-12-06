@@ -339,8 +339,12 @@ Singleton {
             }
         }
         onError: {
+            const cur = root._current;
             root._current = null;
             connected = false;
+            if (cur && cur.cb)
+                cur.cb(null, "socket error");
+            Qt.callLater(root._pump);
         }
         parser: SplitParser {
             onRead: line => {
