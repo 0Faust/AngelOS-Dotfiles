@@ -26,6 +26,7 @@ rest with the next ones).
      key: the same for every file of one wallpaper; name: its name for people;
      dup: the picture this file is a copy of (the lists show that one)
 """
+import colorsys
 import hashlib
 import json
 import os
@@ -156,6 +157,78 @@ def pixel_hash(path):
         return ""
 
 
+def _hue_bucket(h_deg):
+    if h_deg < 22 or h_deg >= 330:
+        return "red"
+    if h_deg < 70:
+        return "warm"
+    if h_deg < 168:
+        return "green"
+    if h_deg < 252:
+        return "blue"
+    return "purple"
+
+
+def color_info(path):
+    """(bucket, [hex...]) from a fast 48x48 median-cut quantization; ("", []) on failure."""
+    try:
+        from PIL import Image
+        Image.MAX_IMAGE_PIXELS = None
+        with Image.open(path) as im:
+            small = im.convert("RGB").resize((48, 48), Image.Resampling.BILINEAR)
+            q = small.quantize(colors=8, method=Image.Quantize.MEDIANCUT)
+            pal = q.getpalette() or []
+            counts = q.getcolors() or []
+    except Exception:
+        return "", []
+    if not counts or not pal:
+        return "", []
+
+    entries = []
+    total_px = 0
+    weighted_sat = 0.0
+    weighted_val = 0.0
+    bucket_weights = {}
+    for cnt, idx in counts:
+        base = idx * 3
+        if base + 2 >= len(pal):
+            continue
+        r, g, b = pal[base], pal[base + 1], pal[base + 2]
+        h, s, v = colorsys.rgb_to_hsv(r / 255.0, g / 255.0, b / 255.0)
+        total_px += cnt
+        weighted_sat += cnt * s
+        weighted_val += cnt * v
+        # score for accent palette swatches: vivid and mid-bright preferred, frequency matters
+        accent_score = cnt * (0.18 + s * 1.4) * (1.0 if 0.18 < v < 0.96 else 0.25)
+        entries.append((accent_score, cnt, r, g, b, h, s, v))
+        if s >= 0.15 and v >= 0.15:
+            bkt = _hue_bucket(h * 360.0)
+            bucket_weights[bkt] = bucket_weights.get(bkt, 0.0) + cnt * (0.3 + s) * (0.4 + v)
+
+    if total_px <= 0:
+        return "", []
+    avg_sat = weighted_sat / total_px
+    avg_val = weighted_val / total_px
+    if avg_sat < 0.14 or avg_val < 0.20 or not bucket_weights:
+        bucket = "dark"
+    else:
+        bucket = max(bucket_weights.items(), key=lambda kv: kv[1])[0]
+
+    # Pick up to 5 distinct representative colors for the mini-color studio
+    entries.sort(key=lambda e: e[0], reverse=True)
+    picked = []
+    for _, _, r, g, b, _, _, _ in entries:
+        if all((r - pr) ** 2 + (g - pg) ** 2 + (b - pb) ** 2 >= 900 for pr, pg, pb in picked):
+            picked.append((r, g, b))
+            if len(picked) >= 5:
+                break
+    if not picked and entries:
+        _, _, r, g, b, _, _, _ = entries[0]
+        picked.append((r, g, b))
+    palette = [f"#{r:02x}{g:02x}{b:02x}" for r, g, b in picked]
+    return bucket, palette
+
+
 def copies(out, hashes, pixels, prefer):
     """marks the copies in out ("dup") and joins wallpapers that are one another's copies"""
     def rank(path):
@@ -210,6 +283,7 @@ def main():
     cache_file = Path(args[args.index("--cache") + 1]) if "--cache" in args else None
     prefer = os.path.join(args[args.index("--prefer") + 1], "") if "--prefer" in args else ""
     budget = float(os.environ.get("ANGELOS_WALL_PIXEL_SECONDS", "2"))
+    color_budget = float(os.environ.get("ANGELOS_WALL_COLOR_SECONDS", "3"))
     cache = {}
     if cache_file:
         try:
@@ -232,10 +306,24 @@ def main():
         else:
             wh = size(path)
             w, h = wh if wh else (0, 0)
-        # [mtime, size, w, h, the bytes' hash, the pixels' hash]: "" = not asked for yet
-        fresh[path] = stamp + [w, h] + (c[4:6] if c and c[:2] == stamp and len(c) >= 6 else ["", ""])
+        # [mtime, size, w, h, the bytes' hash, the pixels' hash, color_bucket, palette]: "" = not asked for yet
+        hashes_cached = c[4:6] if c and c[:2] == stamp and len(c) >= 6 else ["", ""]
+        colors_cached = c[6:8] if c and c[:2] == stamp and len(c) >= 8 else ["", []]
+        fresh[path] = stamp + [w, h] + hashes_cached + colors_cached
         time, key, name = parse(path, w, h)
         out[path] = {"w": w, "h": h, "time": time, "key": key, "name": name}
+    # color bucket + 5-color palette for local filtering & mini-color studio (cached, time-budgeted)
+    import time as clock
+    color_until = clock.monotonic() + color_budget
+    for path, c in fresh.items():
+        if not c[6] and c[2] > 0 and (color_budget <= 0 or clock.monotonic() <= color_until):
+            bkt, pal = color_info(path)
+            c[6] = bkt or "-"
+            c[7] = pal
+        if c[6] and c[6] != "-":
+            out[path]["color"] = c[6]
+        if c[7]:
+            out[path]["palette"] = c[7]
     # the same bytes: only files of one size can be that
     by_size = {}
     for path, c in fresh.items():
@@ -247,7 +335,6 @@ def main():
     hashes = {path: c[4] for path, c in fresh.items() if c[4]}
     # the same pixels in another file: a release's picture and PNGs of its very size
     if prefer:
-        import time as clock
         sizes = {(c[2], c[3]) for path, c in fresh.items() if path.startswith(prefer) and c[2]}
         ask = [path for path, c in fresh.items() if (c[2], c[3]) in sizes and path.lower().endswith(".png")]
         by_wh = {}

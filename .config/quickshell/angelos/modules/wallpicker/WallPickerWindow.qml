@@ -202,8 +202,18 @@ Scope {
                     property string folder: ""
                     property string filter: ""
                     property bool favOnly: false
+                    property string colorFilter: ""
+                    readonly property var colorBuckets: [
+                        { "id": "", "label": I18n.t("Все", "All"), "hex": "" },
+                        { "id": "red", "label": I18n.t("Красный", "Red"), "hex": "#e05561" },
+                        { "id": "warm", "label": I18n.t("Тёплый", "Warm"), "hex": "#e5a94c" },
+                        { "id": "green", "label": I18n.t("Зелёный", "Green"), "hex": "#57b875" },
+                        { "id": "blue", "label": I18n.t("Синий", "Blue"), "hex": "#4b9be5" },
+                        { "id": "purple", "label": I18n.t("Фиолетовый", "Purple"), "hex": "#a56de2" },
+                        { "id": "dark", "label": I18n.t("Тёмный", "Dark"), "hex": "#4e5260" }
+                    ]
                     // a scene the networks made is its picture's effect: not a card of its own
-                    readonly property var list: Wallpapers.heads.filter(p => !SceneMaker.originOf(p) && (!favOnly || WallPicker.isFav(p)) && (!folder || p.slice(0, p.lastIndexOf("/")) === folder) && (!filter || p.toLowerCase().includes(filter.toLowerCase())))
+                    readonly property var list: Wallpapers.heads.filter(p => !SceneMaker.originOf(p) && (!favOnly || WallPicker.isFav(p)) && (!colorFilter || Wallpapers.colorOf(p) === colorFilter) && (!folder || p.slice(0, p.lastIndexOf("/")) === folder) && (!filter || p.toLowerCase().includes(filter.toLowerCase())))
                     readonly property var folders: {
                         const set = {};
                         for (const p of Wallpapers.heads)
@@ -250,11 +260,63 @@ Scope {
                             text: I18n.t("←→ выбрать · F ★ · ⏎ поставить", "←→ pick · F ★ · ⏎ apply")
                         }
                     }
+                    Row {
+                        id: colorBar
+                        anchors.top: mineBar.bottom
+                        anchors.topMargin: win.u * 2
+                        spacing: win.u * 2
+                        PxText {
+                            anchors.verticalCenter: parent.verticalCenter
+                            kind: "tiny"
+                            dim: true
+                            text: I18n.t("Цвет:", "Color:")
+                        }
+                        Repeater {
+                            model: mine.colorBuckets
+                            Rectangle {
+                                id: cchip
+                                required property var modelData
+                                readonly property bool active: mine.colorFilter === modelData.id
+                                height: win.u * 10
+                                width: modelData.hex ? (cchipRow.implicitWidth + win.u * 5) : (cchipRow.implicitWidth + win.u * 6)
+                                color: active ? (Theme.relic ? Theme.relicGold : Theme.accent) : (cchipMa.containsMouse ? Theme.faceAlt : Theme.face)
+                                border.width: 1
+                                border.color: active ? (Theme.relic ? Theme.relicGoldBright : Theme.accent) : Theme.edge
+                                Row {
+                                    id: cchipRow
+                                    anchors.centerIn: parent
+                                    spacing: win.u * 2
+                                    Rectangle {
+                                        visible: cchip.modelData.hex !== ""
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        width: win.u * 5
+                                        height: win.u * 5
+                                        color: cchip.modelData.hex || "transparent"
+                                        border.width: 1
+                                        border.color: Theme.edge
+                                    }
+                                    PxText {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        kind: "tiny"
+                                        color: cchip.active ? (Theme.relic ? "#16110e" : Theme.desk) : Theme.text
+                                        text: cchip.modelData.label
+                                    }
+                                }
+                                MouseArea {
+                                    id: cchipMa
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: mine.colorFilter = (mine.colorFilter === cchip.modelData.id ? "" : cchip.modelData.id)
+                                }
+                            }
+                        }
+                    }
                     // only the cards in view exist (1000+ wallpapers): a GridView, the recent ones its header
                     GridView {
                         id: mineGrid
-                        anchors.top: mineBar.bottom
-                        anchors.topMargin: win.u * 3
+                        anchors.top: colorBar.bottom
+                        anchors.topMargin: win.u * 2
                         anchors.bottom: parent.bottom
                         width: parent.width
                         clip: true
@@ -262,7 +324,7 @@ Scope {
                         cellHeight: Math.round(mine.cell * 9 / 16)
                         cacheBuffer: cellHeight * 2
                         boundsBehavior: Flickable.StopAtBounds
-                        readonly property bool showRecent: WallPicker.recent.length > 0 && !mine.filter && !mine.folder && !mine.favOnly
+                        readonly property bool showRecent: WallPicker.recent.length > 0 && !mine.filter && !mine.folder && !mine.favOnly && !mine.colorFilter
                         model: mine.list
                         header: Column {
                             width: mineGrid.width
@@ -326,12 +388,24 @@ Scope {
                     width: win.u * 110
                     sunken: true
                     readonly property string pic: WallPicker.selected
-                    Column {
+                    readonly property var picPalette: panel.pic ? Wallpapers.paletteOf(panel.pic) : []
+                    readonly property string picAccent: panel.pic ? WallPicker.accentOf(panel.pic) : ""
+                    Flickable {
                         visible: panel.pic !== ""
-                        x: win.u * 4
-                        y: win.u * 4
-                        width: parent.width - win.u * 8
-                        spacing: win.u * 3
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.top: parent.top
+                        anchors.bottom: applyBtn.top
+                        anchors.margins: win.u * 4
+                        anchors.bottomMargin: win.u * 3
+                        clip: true
+                        contentWidth: width
+                        contentHeight: panelCol.implicitHeight
+                        boundsBehavior: Flickable.StopAtBounds
+                        Column {
+                            id: panelCol
+                            width: parent.width
+                            spacing: win.u * 3
                         PxText {
                             width: parent.width
                             elide: Text.ElideMiddle
@@ -444,19 +518,58 @@ Scope {
                                 onClicked: WallPicker.setBindBySkin(!WallPicker.bindBySkin)
                             }
                         }
-                        PxText {
-                            visible: WallPicker.bindBySkin
-                            width: parent.width
-                            elide: Text.ElideRight
-                            kind: "tiny"
-                            color: Theme.relic ? Theme.relicGold : Theme.accent
-                            readonly property string curSkin: Config.settingsUi.skin || "classic"
-                            readonly property string boundWall: WallPicker.skinWalls[curSkin] || ""
-                            text: curSkin + " · " + (boundWall ? Wallpapers.wallName(boundWall) : I18n.t("не привязаны", "not bound"))
+                            PxText {
+                                visible: panel.picPalette.length > 0
+                                kind: "tiny"
+                                dim: true
+                                text: I18n.t("Акцент обоев", "Wallpaper accent") + (panel.picAccent ? " · " + panel.picAccent : "")
+                            }
+                            Row {
+                                visible: panel.picPalette.length > 0
+                                spacing: win.u * 2
+                                Repeater {
+                                    model: panel.picPalette
+                                    Rectangle {
+                                        id: sw
+                                        required property string modelData
+                                        readonly property bool picked: panel.picAccent.toLowerCase() === modelData.toLowerCase()
+                                        width: win.u * 11
+                                        height: win.u * 11
+                                        color: modelData
+                                        border.width: picked ? 2 : 1
+                                        border.color: picked ? (Theme.relic ? Theme.relicGoldBright : Theme.text) : (swMa.containsMouse ? Theme.text : Theme.edge)
+                                        MouseArea {
+                                            id: swMa
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: WallPicker.setWallAccent(panel.pic, sw.modelData)
+                                        }
+                                    }
+                                }
+                                PxButton {
+                                    visible: panel.picAccent !== ""
+                                    compact: true
+                                    kind: "tiny"
+                                    text: "×"
+                                    onClicked: WallPicker.clearWallAccent(panel.pic)
+                                }
+                            }
+                            PxText {
+                                visible: WallPicker.bindBySkin
+                                width: parent.width
+                                elide: Text.ElideRight
+                                kind: "tiny"
+                                color: Theme.relic ? Theme.relicGold : Theme.accent
+                                readonly property string curSkin: Config.settingsUi.skin || "classic"
+                                readonly property string boundWall: WallPicker.skinWalls[curSkin] || ""
+                                text: curSkin + " · " + (boundWall ? Wallpapers.wallName(boundWall) : I18n.t("не привязаны", "not bound"))
+                            }
                         }
                     }
                     // at the bottom, always in the same place (the column above grows and shrinks)
                     PxButton {
+                        id: applyBtn
                         visible: panel.pic !== ""
                         anchors.left: parent.left
                         anchors.right: parent.right

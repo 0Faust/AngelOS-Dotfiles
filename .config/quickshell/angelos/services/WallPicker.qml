@@ -23,10 +23,12 @@ Singleton {
     property string tab: "mine"              // mine | find
     property string target: "all"            // all | output | workspace
 
-    // ---- favorites & per-skin wallpaper binding ----
+    // ---- favorites, per-skin wallpaper binding & per-wallpaper accent overrides ----
     property var favorites: []
     property bool bindBySkin: false
     property var skinWalls: ({})
+    property var wallAccents: ({})
+    signal wallAccentCleared(string path)
     property bool _prefsLoaded: false
     readonly property string _prefsPath: Config.home + "/.local/state/angelos/wallpicker-prefs.json"
     FileView {
@@ -41,6 +43,8 @@ Singleton {
                 root.bindBySkin = !!d.bindBySkin;
                 if (d.skinWalls && typeof d.skinWalls === "object")
                     root.skinWalls = d.skinWalls;
+                if (d.wallAccents && typeof d.wallAccents === "object")
+                    root.wallAccents = d.wallAccents;
             } catch (e) {}
             root._prefsLoaded = true;
         }
@@ -50,9 +54,39 @@ Singleton {
         const payload = JSON.stringify({
             "favorites": favorites,
             "bindBySkin": bindBySkin,
-            "skinWalls": skinWalls
+            "skinWalls": skinWalls,
+            "wallAccents": wallAccents
         }, null, 2);
         Quickshell.execDetached(["python3", "-c", "import os,sys; p=sys.argv[1]; os.makedirs(os.path.dirname(p),exist_ok=True); open(p,'w').write(sys.argv[2])", _prefsPath, payload]);
+    }
+    function accentOf(path) {
+        const pic = SceneMaker.pictureOf(Wallpapers.origin(path));
+        return pic && wallAccents[pic] ? wallAccents[pic] : "";
+    }
+    function setWallAccent(path, hex) {
+        const pic = SceneMaker.pictureOf(Wallpapers.origin(path));
+        if (!pic || !/^#[0-9a-f]{6}$/i.test(hex))
+            return;
+        const m = Object.assign({}, wallAccents);
+        m[pic] = hex;
+        wallAccents = m;
+        _savePrefs();
+        if (!Wallpapers.hellOn) {
+            if (Config.appearance.customAccent !== hex)
+                Config.appearance.customAccent = hex;
+            if (Config.appearance.flavor !== "wallpaper")
+                Config.appearance.flavor = "wallpaper";
+        }
+    }
+    function clearWallAccent(path) {
+        const pic = SceneMaker.pictureOf(Wallpapers.origin(path));
+        if (!pic || !wallAccents[pic])
+            return;
+        const m = Object.assign({}, wallAccents);
+        delete m[pic];
+        wallAccents = m;
+        _savePrefs();
+        wallAccentCleared(pic);
     }
     function isFav(path) {
         const pic = SceneMaker.pictureOf(path);
@@ -205,6 +239,9 @@ Singleton {
             Wallpapers.setForOutput(screenName, path);
         else
             Wallpapers.setForWorkspace(screenName, wsIdx, path);
+        const savedAccent = accentOf(path);
+        if (savedAccent && !Wallpapers.hellOn && Config.appearance.customAccent !== savedAccent)
+            Config.appearance.customAccent = savedAccent;
         Wallpapers.commitFromPreview(screens);
         Wallpapers.setPreview([], "");
     }

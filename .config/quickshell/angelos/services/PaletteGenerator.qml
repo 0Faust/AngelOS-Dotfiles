@@ -61,6 +61,13 @@ Singleton {
         autoTimer.restart()
     onAutoChanged: if (auto)
         autoTimer.restart()
+    Connections {
+        target: WallPicker
+        function onWallAccentCleared(pic) {
+            if ((root.auto || root.macAuto) && root.wallpaper && SceneMaker.pictureOf(root.wallpaper) === pic)
+                root.generateFrom(root.wallpaper);
+        }
+    }
     Timer {
         id: autoTimer
         interval: 900       // wallpaper transitions and workspace bursts settle first
@@ -90,6 +97,11 @@ Singleton {
     }
     function generateFrom(path, switchFlavor) {
         error = "";
+        const custom = WallPicker.accentOf(path);
+        if (custom) {
+            apply(custom, switchFlavor);
+            return;
+        }
         const rect = area;
         // the picture shown now: a scene's night's at night (its own key: the day's stays cached)
         const still = Wallpapers.still(path, new Date());

@@ -23,7 +23,7 @@ Singleton {
     readonly property var defaults: ({
             "left": ["start", "workspaces", "tasks"],
             "center": ["runner", "lyrics"],
-            "right": ["media", "tray", "layout", "wired", "wifi", "bluetooth", "battery", "peripherals", "eq", "winmode", "awake", "volume", "bell", "clock", "showdesk"]
+            "right": ["aiGroup", "media", "tray", "layout", "wired", "wifi", "bluetooth", "battery", "peripherals", "eq", "winmode", "awake", "volume", "bell", "clock", "showdesk"]
         })
     readonly property var meta: ({
             "start": {
@@ -52,6 +52,11 @@ Singleton {
             "media": {
                 "label": I18n.t("Плеер", "Player"),
                 "icon": "music"
+            },
+            "aiGroup": {
+                "label": I18n.t("Нейросети (группа)", "AI (group)"),
+                "icon": "bot",
+                "before": "media"
             },
             "tray": {
                 "label": I18n.t("Трей", "Tray"),
@@ -126,6 +131,14 @@ Singleton {
         })
 
     readonly property var pluginIds: Plugins.barWidgets.map(p => "plugin:" + p.id)
+    function isAiPlugin(p) {
+        if (!p || !p.id)
+            return false;
+        const id = String(p.id).toLowerCase();
+        return p.icon === "bot" || /(?:companion|celestia|open-llm|ollama|claude|codex|opencode|gemini|chatgpt|openai)/.test(id);
+    }
+    readonly property var aiPlugins: Plugins.barWidgets.filter(p => isAiPlugin(p))
+    readonly property bool aiGrouped: Config.bar.groupAi && aiPlugins.length > 0
     readonly property var hidden: (Config.bar.hidden || []).filter(id => valid(id))
     // tray icons pinned to the bar (#136): "tray:<the app's StatusNotifier id>", there while the app runs
     readonly property var trayIds: SystemTray.items.values.map(t => "tray:" + t.id)
@@ -160,9 +173,18 @@ Singleton {
             return false;
         if (id === "winmode" && (!Niri.nativeMinimize || GoldenGate.on))
             return false;
+        if (id === "aiGroup")
+            return aiGrouped;
         if (id.startsWith("tray:"))
             return trayIds.includes(id);
-        return id.startsWith("plugin:") ? pluginIds.includes(id) : !!meta[id];
+        if (id.startsWith("plugin:")) {
+            if (!pluginIds.includes(id))
+                return false;
+            if (aiGrouped && isAiPlugin(Plugins.byId(id.slice(7))))
+                return false;
+            return true;
+        }
+        return !!meta[id];
     }
     function info(id) {
         if (id.startsWith("tray:")) {
@@ -199,7 +221,7 @@ Singleton {
         // newly enabled plugins land at the start of the right side,
         // built-ins missing from an older saved layout at its end
         const custom = !!(cfg.left || cfg.center || cfg.right);
-        const fresh = pluginIds.filter(id => !placed[id] && !hid.includes(id));
+        const fresh = pluginIds.filter(id => valid(id) && !placed[id] && !hid.includes(id));
         const missing = custom ? Object.keys(meta).filter(id => valid(id) && !placed[id] && !hid.includes(id)) : [];
         out.right = fresh.concat(out.right);
         // a new built-in with a place of its own ("before", or the start of its "section") goes

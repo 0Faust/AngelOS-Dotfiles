@@ -89,6 +89,7 @@ JsonAdapter {
         property string trayTint: "accent"  // off | mono | accent — recolor tray icons to the theme
         property string trayDensity: "normal" // tray grid: compact | normal | airy | spacious (fewer, bigger cells)
         property string rightDensity: "normal" // the right side of the bar (tray, bell, clock…): compact | normal | airy
+        property bool groupAi: true         // group AI companion/LLM plugins on the bar into one compact tab
         property bool tintTasks: false      // same for window buttons
         property string taskRightClick: "menu" // menu (window menu with Close) | close (closes at once) | none
         property bool taskMiddleClose: true // middle click on a window button closes the window

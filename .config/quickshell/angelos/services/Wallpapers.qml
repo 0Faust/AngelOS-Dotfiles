@@ -161,7 +161,10 @@ Singleton {
         { "id": "cinema", "label": I18n.t("Кино", "Cinema"), "hint": I18n.t("полосы 21:9 захлопываются, вспышка, новая картинка проявляется, как на загрузке", "21:9 bars slam shut, a flash, the new picture develops like a loading screen"), "ms": 2600 },
         // not the shader's: GateScene over the whole screen, with sound (the shader draws it
         // as "cinema" in the settings' preview and when the scene can't run)
-        { "id": "gate", "label": I18n.t("Небесные врата", "Heaven's Gate"), "hint": I18n.t("экран загрузки: врата поверх всего, титульная карта, новые обои проявляются фотографией, со звуком", "A loading screen: the gates over everything, a title card, the new picture develops like a photograph, with sound"), "ms": 2600, "scene": true }
+        { "id": "gate", "label": I18n.t("Небесные врата", "Heaven's Gate"), "hint": I18n.t("экран загрузки: врата поверх всего, титульная карта, новые обои проявляются фотографией, со звуком", "A loading screen: the gates over everything, a title card, the new picture develops like a photograph, with sound"), "ms": 2600, "scene": true },
+        { "id": "slice", "label": I18n.t("Диагональный срез", "Diagonal slice"), "hint": I18n.t("чистый диагональный проход с акцентным лучом по краю", "A crisp diagonal sweep with an accent beam on the edge") },
+        { "id": "ripple", "label": I18n.t("Волна", "Ripple"), "hint": I18n.t("круговая волна из центра с лёгким преломлением на фронте", "A circular wave from the centre with subtle refraction along the ring") },
+        { "id": "dissolve", "label": I18n.t("Мягкое растворение", "Soft dissolve"), "hint": I18n.t("плавное органическое проявление облачным шумом", "A silky organic cloud-noise dissolve") }
     ]
     function transitionIndex(id) {
         if (id === "random")
@@ -404,6 +407,26 @@ Singleton {
             return sc.slice(sc.lastIndexOf("/") + 1);
         const i = meta[path];
         return members(path).length > 1 && i && i.name ? i.name : path.slice(path.lastIndexOf("/") + 1).replace(/\.[a-z0-9]+$/i, "");
+    }
+    function colorOf(path) {
+        const p = origin(path);
+        const i = meta[p];
+        if (i && i.color)
+            return i.color;
+        for (const m of members(p))
+            if (meta[m] && meta[m].color)
+                return meta[m].color;
+        return "";
+    }
+    function paletteOf(path) {
+        const p = origin(path);
+        const i = meta[p];
+        if (i && i.palette && i.palette.length)
+            return i.palette;
+        for (const m of members(p))
+            if (meta[m] && meta[m].palette && meta[m].palette.length)
+                return meta[m].palette;
+        return [];
     }
     // the screen as it stands now (turned on its side it is tall): its width / height
     function aspectOf(output) {

@@ -250,6 +250,12 @@ CatPage {
             checked: Config.bar.compactOnVertical
             onToggled: c => Config.bar.compactOnVertical = c
         }
+        CatToggle {
+            label: I18n.t("Группировать нейросети", "Group AI plugins")
+            hint: I18n.t("объединить виджеты ИИ (OpenCode, Codex, Claude…) на панели в одну компактную вкладку", "Combine AI bar widgets (OpenCode, Codex, Claude…) into one compact tab")
+            checked: Config.bar.groupAi
+            onToggled: c => Config.bar.groupAi = c
+        }
     }
     CatGroup {
         name: "layout"

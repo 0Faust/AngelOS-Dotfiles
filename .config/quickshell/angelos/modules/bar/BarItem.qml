@@ -66,6 +66,8 @@ Loader {
     visible: {
         if (wid === "tasks")
             return Config.bar.showWindows;
+        if (wid === "aiGroup")
+            return BarLayout.aiGrouped;
         // Desktop has no desk strip on the bar: the desks are in Mission Control (Mod+W)
         if (wid === "workspaces")
             return !WindowConfig.floatAll;
@@ -167,6 +169,8 @@ Loader {
             return runnerC;
         case "media":
             return mediaC;
+        case "aiGroup":
+            return aiGroupC;
         case "tray":
             return trayC;
         case "layout":
@@ -246,6 +250,14 @@ Loader {
             maxWidth: root.bar.compact || root.vertical ? 0 : Theme.u * 130
             showTitle: !root.bar.lyricsShown
             visible: Config.bar.showMedia && !!Lyrics.player && Lyrics.title !== ""
+        }
+    }
+    Component {
+        id: aiGroupC
+        AiGroup {
+            above: root.bar.above
+            screenName: root.bar.screenName
+            barWindow: root.bar.barWindow
         }
     }
     Component {

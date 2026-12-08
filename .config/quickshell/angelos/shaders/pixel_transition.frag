@@ -4,6 +4,7 @@
 //        4 old TV (collapse to a line and back), 5 blinds, 6 diamonds (Win98),
 //        7 glitch, 8 melt (DOOM), 9 sparkle dissolve, 10 dithered wipe, 11 verdict (a theatrical
 //        cut-in: shutters, stripes and a title word on a 480×270 grid, 800 ms), 12 cinema gate
+//        (and 13 gate preview fallback), 14 diagonal slice, 15 radial ripple, 16 soft dissolve
 layout(location = 0) in vec2 qt_TexCoord0;
 layout(location = 0) out vec4 fragColor;
 
@@ -287,7 +288,7 @@ void main() {
         vec2 cell = floor(px / 12.0);
         float th = (cell.x * 12.0 / resolution.x) * 0.8 + bayer4(cell) * 0.2;
         outc = pick(uv, step(th, p));
-    } else {
+    } else if (style < 13.5) {
         // cinema gate: bars slam in to 21:9 with an overshoot (Danganronpa), the camera
         // pushes in, an accent flash (Neon White), the new picture develops in blots
         // (RDR2) while a pixel halo turns in the bar like a loading mark; bars fly out
@@ -349,6 +350,35 @@ void main() {
             bar = mix(bar, mix(accent.rgb, vec3(1.0), 0.3 * lit) * lit, ring * hold * step(0.0, dB));
         }
         outc = vec4(mix(pic, bar, inBar), 1.0);
+    } else if (style < 14.5) {
+        // diagonal slice: crisp angled sweep from bottom-left to top-right with an accent beam
+        float diag = uv.x * 0.65 + (1.0 - uv.y) * 0.35;
+        float edge = smoothstep(0.0, 1.0, p) * 1.16 - 0.08;
+        float t = smoothstep(edge + 0.022, edge - 0.022, diag);
+        outc = pick(uv, t);
+        float beam = exp(-pow((diag - edge) / 0.016, 2.0)) * sin(p * 3.14159265);
+        outc.rgb = mix(outc.rgb, mix(accent.rgb, vec3(1.0), 0.35), clamp(beam * 0.85, 0.0, 1.0));
+    } else if (style < 15.5) {
+        // radial ripple: circular expanding wave from centre with subtle refraction on the ring
+        vec2 aspect = vec2(resolution.x / max(resolution.y, 1.0), 1.0);
+        vec2 d = (uv - 0.5) * aspect;
+        float dist = length(d);
+        float maxR = length(vec2(0.5) * aspect);
+        float r = smoothstep(0.0, 1.0, p) * (maxR + 0.14) - 0.04;
+        float wave = sin(p * 3.14159265);
+        float ring = exp(-pow((dist - r) / 0.045, 2.0)) * wave;
+        vec2 dir = dist > 0.0001 ? d / dist : vec2(0.0);
+        vec2 wuv = clamp(uv + dir * ring * 0.02 * sin((dist - r) * 52.0), vec2(0.0), vec2(1.0));
+        float t = smoothstep(r + 0.022, r - 0.022, dist);
+        outc = pick(wuv, t);
+        outc.rgb = mix(outc.rgb, mix(accent.rgb, vec3(1.0), 0.3), clamp(ring * 0.45, 0.0, 1.0));
+    } else {
+        // soft dissolve: two-octave organic noise cloud fade
+        vec2 nuv = uv * vec2(resolution.x / max(resolution.y, 1.0), 1.0);
+        float n = vnoise(nuv * 5.0) * 0.68 + vnoise(nuv * 11.0 + vec2(3.7, 1.9)) * 0.32;
+        float edge = smoothstep(0.0, 1.0, p) * 1.24 - 0.12;
+        float t = smoothstep(n - 0.12, n + 0.12, edge);
+        outc = pick(uv, t);
     }
     fragColor = outc * qt_Opacity;
 }
