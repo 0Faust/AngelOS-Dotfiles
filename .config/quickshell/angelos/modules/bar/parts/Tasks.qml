@@ -54,7 +54,7 @@ Item {
     // Desktop: a button per app, its windows in a group (as Windows' taskbar); the Strip: a button
     // per window, as the columns stand
     function keyOf(w) {
-        return stable ? appOf(w) : "@" + w.id;
+        return grouped ? appOf(w) : "@" + w.id;
     }
     // the windows by button
     readonly property var byKey: {
@@ -77,6 +77,8 @@ Item {
     // Desktop: the buttons stay where they are — by when the app came, or as dragged; the Strip:
     // in the order of the windows on the desk
     readonly property bool stable: WindowConfig.floatAll
+    // an app's windows share one button: always in Desktop, in the Strip when Config.bar.groupTasks
+    readonly property bool grouped: stable || Config.bar.groupTasks
     // the buttons' apps in order: the pinned ones, then the running ones
     readonly property var keys: {
         const run = [];
@@ -88,7 +90,7 @@ Item {
         // the Strip: a pinned app's windows stand in its place, the pin itself only while none runs
         let out = [];
         for (const p of pinned) {
-            const ks = stable ? [] : list.filter(w => appOf(w) === p).map(keyOf);
+            const ks = grouped ? [] : list.filter(w => appOf(w) === p).map(keyOf);
             out = out.concat(ks.length ? ks : [p]);
         }
         out = out.concat(run);
@@ -383,7 +385,7 @@ Item {
                     readonly property var entry: ghost ? DesktopEntries.byId(appKey) || DesktopEntries.heuristicLookup(appKey) : null
                     readonly property string title: win ? Niri.titleOf(win) || win.app_id || "?" : entry ? entry.name : appKey
                     Accessible.name: title
-                    Accessible.description: ghost ? I18n.t("Закреплено", "Pinned") : minimized ? I18n.t("Свёрнуто", "Minimized") : checked ? I18n.t("Активное окно", "Active window") : I18n.t("Открыто", "Open")
+                    Accessible.description: (ghost ? I18n.t("Закреплено", "Pinned") : minimized ? I18n.t("Свёрнуто", "Minimized") : checked ? I18n.t("Активное окно", "Active window") : I18n.t("Открыто", "Open")) + (group ? " · " + I18n.t("окон: ", "windows: ") + wins.length : "")
                     x: root.vertical ? 0 : index * root.step
                     y: root.vertical ? index * root.step : 0
                     z: held ? 1 : 0
@@ -497,15 +499,14 @@ Item {
                         else
                             root.activate(win);
                     }
-                    // closing from a button closes what it stands for: a group of an app's windows all
-                    function closeAll() {
-                        for (const w of wins)
-                            Niri.closeWindow(w.id);
+                    // the middle click closes the window it stands for — in a group, the one in
+                    // front; all of an app's windows go by the right-click menu's «Close all»
+                    onMiddleClicked: {
+                        if (ghost)
+                            root.launch(appKey);
+                        else if (Config.bar.taskMiddleClose)
+                            Niri.closeWindow(win.id);
                     }
-                    onMiddleClicked: if (ghost)
-                        root.launch(appKey)
-                    else if (Config.bar.taskMiddleClose)
-                        closeAll()
                     onRightClicked: {
                         preview.visible = false;
                         // a pinned app not running: no window to act on, the click unpins it
@@ -515,7 +516,7 @@ Item {
                         }
                         const mode = Config.bar.taskRightClick || "menu";
                         if (mode === "close")
-                            btn.closeAll();
+                            Niri.closeWindow(win.id);
                         else if (mode === "menu") {
                             const current = Niri.windows.find(w => w.id === win.id);
                             if (current)
@@ -615,6 +616,16 @@ Item {
                                 }
                             }
                         }
+                    }
+                    // five or more windows: the four marks are full, the rest counted
+                    PxText {
+                        visible: btn.group && btn.wins.length > 4
+                        kind: "tiny"
+                        text: "+" + (btn.wins.length - 4)
+                        color: root.barInk ? Theme.hellTextDim : Theme.textDim
+                        anchors.right: parent.right
+                        anchors.rightMargin: Theme.u * 2
+                        y: btn.height - height - Theme.u
                     }
                     // the wheel on a group: its windows in turn, each to the front
                     WheelHandler {

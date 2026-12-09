@@ -115,9 +115,16 @@ CatPage {
                             required property var modelData
                             // a row whose network went away mid-update is still alive for a moment with
                             // no data (its bindings then read null: "Cannot read property 'name' of
-                            // null"); a stand-in keeps them quiet until it is gone, and it is not seen
-                            readonly property var n: modelData || ({ name: "", connected: false, known: false, security: 0, signalStrength: 0, stateChanging: false })
-                            visible: !!modelData
+                            // null"); the fields are copied, so the rows stay quiet until they go.
+                            // The object itself (`net`) is kept for its methods: connect, forget
+                            readonly property var net: modelData
+                            readonly property var n: {
+                                const d = net;
+                                if (!d)
+                                    return { name: "", connected: false, known: false, security: 0, signalStrength: 0, stateChanging: false };
+                                return { name: d.name || "", connected: !!d.connected, known: !!d.known, security: d.security || 0, signalStrength: d.signalStrength || 0, stateChanging: !!d.stateChanging };
+                            }
+                            visible: !!net
                             readonly property bool open: page.expanded === n.name
                             readonly property bool busy: n.stateChanging || Wifi.pending === n.name
                             readonly property bool enterprise: [WifiSecurityType.Wpa2Eap, WifiSecurityType.WpaEap, WifiSecurityType.Wpa3SuiteB192, WifiSecurityType.DynamicWep, WifiSecurityType.Leap].includes(n.security)
@@ -180,24 +187,22 @@ CatPage {
                                             enabled: !row.busy
                                             accent: true
                                             text: I18n.t("Подключить", "Connect")
-                                            onClicked: {
-                                                if (Wifi.needsPassword(row.n))
-                                                    page.expanded = row.open ? "" : row.n.name;
-                                                else
-                                                    Wifi.connect(row.n);
-                                            }
+                                            onClicked: if (Wifi.needsPassword(row.n))
+                                                page.expanded = row.open ? "" : row.n.name;
+                                            else
+                                                Wifi.connect(row.net)
                                         }
                                         PxButton {
                                             compact: true
                                             visible: row.n.connected
                                             text: I18n.t("Отключить", "Disconnect")
-                                            onClicked: Wifi.disconnect(row.n)
+                                            onClicked: Wifi.disconnect(row.net)
                                         }
                                         PxButton {
                                             compact: true
                                             visible: row.n.known
                                             icon: "trash"
-                                            onClicked: Wifi.forget(row.n)
+                                            onClicked: Wifi.forget(row.net)
                                         }
                                     }
                                 }
@@ -226,7 +231,7 @@ CatPage {
                                         accent: true
                                         enabled: psk.text.length >= 8 || row.n.security === WifiSecurityType.StaticWep   // WEP keys can be shorter
                                         onClicked: {
-                                            Wifi.connect(row.n, psk.text);
+                                            Wifi.connect(row.net, psk.text);
                                             psk.text = "";
                                             page.expanded = "";
                                         }

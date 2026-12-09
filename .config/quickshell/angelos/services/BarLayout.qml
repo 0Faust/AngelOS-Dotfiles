@@ -53,6 +53,10 @@ Singleton {
                 "label": I18n.t("Плеер", "Player"),
                 "icon": "music"
             },
+            "more": {
+                "label": I18n.t("Ещё (свёрнутые значки)", "More (folded icons)"),
+                "icon": "layers"
+            },
             "aiGroup": {
                 "label": I18n.t("Нейросети (группа)", "AI (group)"),
                 "icon": "bot",
@@ -137,6 +141,22 @@ Singleton {
         const id = String(p.id).toLowerCase();
         return p.icon === "bot" || /(?:companion|celestia|open-llm|ollama|claude|codex|opencode|gemini|chatgpt|openai)/.test(id);
     }
+    // the «more» key: the rarely used widgets fold behind it (Config.bar.moreIds) and unfold in
+    // place only while it is pressed open (no timer: it closes on the next click), and the bar
+    // that slid away folds them, so it comes back closed
+    property bool moreOpen: false
+    // how many rare widgets the key really folds: the ones in the layout and shown. One alone is
+    // no group, so then the count is none and the key is not there either
+    readonly property int moreCount: {
+        if (!Config.bar.groupMore)
+            return 0;
+        const cfg = Config.bar.layout || {};
+        const base = (cfg.left || cfg.center || cfg.right ? cfg : defaults).right || [];
+        const hid = Config.bar.hidden || [];
+        const fold = Config.bar.moreIds || [];
+        const n = base.filter(id => id !== "more" && fold.includes(id) && valid(id) && !hid.includes(id)).length;
+        return n >= 2 ? n : 0;
+    }
     readonly property var aiPlugins: Plugins.barWidgets.filter(p => isAiPlugin(p))
     readonly property bool aiGrouped: Config.bar.groupAi && aiPlugins.length > 0
     readonly property var hidden: (Config.bar.hidden || []).filter(id => valid(id))
@@ -175,6 +195,8 @@ Singleton {
             return false;
         if (id === "aiGroup")
             return aiGrouped;
+        if (id === "more")
+            return !!Config.bar.groupMore && moreCount >= 2;
         if (id.startsWith("tray:"))
             return trayIds.includes(id);
         if (id.startsWith("plugin:")) {
@@ -222,7 +244,7 @@ Singleton {
         // built-ins missing from an older saved layout at its end
         const custom = !!(cfg.left || cfg.center || cfg.right);
         const fresh = pluginIds.filter(id => valid(id) && !placed[id] && !hid.includes(id));
-        const missing = custom ? Object.keys(meta).filter(id => valid(id) && !placed[id] && !hid.includes(id)) : [];
+        const missing = custom ? Object.keys(meta).filter(id => id !== "more" && valid(id) && !placed[id] && !hid.includes(id)) : [];
         out.right = fresh.concat(out.right);
         // a new built-in with a place of its own ("before", or the start of its "section") goes
         // there, the rest to the end
@@ -236,6 +258,18 @@ Singleton {
                 out.right.splice(at, 0, id);
             else
                 out.right.push(id);
+        }
+        // the folded ones: behind one «more» key where the first of them stood
+        if (Config.bar.groupMore) {
+            const fold = Config.bar.moreIds || [];
+            const at = out.right.findIndex(id => fold.includes(id));
+            const mem = out.right.filter(id => fold.includes(id));
+            if (mem.length >= 2) {
+                out.right = out.right.filter(id => !fold.includes(id));
+                out.right.splice(at, 0, "more");
+                if (moreOpen)
+                    out.right.splice(at + 1, 0, ...mem);
+            }
         }
         return out;
     }

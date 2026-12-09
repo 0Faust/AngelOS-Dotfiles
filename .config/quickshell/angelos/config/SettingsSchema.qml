@@ -90,6 +90,9 @@ JsonAdapter {
         property string trayDensity: "normal" // tray grid: compact | normal | airy | spacious (fewer, bigger cells)
         property string rightDensity: "normal" // the right side of the bar (tray, bell, clock…): compact | normal | airy
         property bool groupAi: true         // group AI companion/LLM plugins on the bar into one compact tab
+        property bool groupTasks: true      // the Strip: an app's windows share one taskbar button (Desktop always does)
+        property bool groupMore: true       // the rarely used right-side widgets fold behind one «more» key
+        property var moreIds: ["wired", "peripherals", "eq", "awake", "winmode", "plugin:cat", "plugin:speedtest"]
         property bool tintTasks: false      // same for window buttons
         property string taskRightClick: "menu" // menu (window menu with Close) | close (closes at once) | none
         property bool taskMiddleClose: true // middle click on a window button closes the window

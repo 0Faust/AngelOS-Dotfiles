@@ -235,6 +235,12 @@ CatPage {
             onToggled: c => Config.bar.showWindows = c
         }
         CatToggle {
+            label: I18n.t("Окна одного приложения — одной кнопкой", "One button per app")
+            hint: I18n.t("в Ленте окна одной программы сливаются в один значок; клик показывает их список", "In the Strip an app's windows share one icon; a click shows their list")
+            checked: Config.bar.groupTasks
+            onToggled: c => Config.bar.groupTasks = c
+        }
+        CatToggle {
             label: I18n.t("Окна со всех столов", "Windows from all workspaces")
             checked: Config.bar.allWindows
             onToggled: c => Config.bar.allWindows = c
@@ -249,6 +255,12 @@ CatPage {
             hint: I18n.t("узкие экраны: без плеера, окна иконками", "Narrow screens: compact player and window icons")
             checked: Config.bar.compactOnVertical
             onToggled: c => Config.bar.compactOnVertical = c
+        }
+        CatToggle {
+            label: I18n.t("Свернуть редкие значки в «Ещё»", "Fold rare icons behind «More»")
+            hint: I18n.t("сеть, наушники, эквалайзер, «не выключать» и т.п. прячутся за одну кнопку и раскрываются по клику", "Network, peripherals, equalizer, stay-awake and the like hide behind one key and unfold on click")
+            checked: Config.bar.groupMore
+            onToggled: c => Config.bar.groupMore = c
         }
         CatToggle {
             label: I18n.t("Группировать нейросети", "Group AI plugins")

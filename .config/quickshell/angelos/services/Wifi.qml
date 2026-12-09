@@ -92,11 +92,14 @@ Singleton {
     }
 
     Instantiator {
-        model: root.networks
+        model: root.wifiDevice && root.wifiDevice.networks ? root.wifiDevice.networks : null
         delegate: Connections {
             required property var modelData
-            target: modelData
+            target: modelData || null
+            enabled: !!modelData
             function onConnectionFailed(reason) {
+                if (!modelData)
+                    return;
                 root.pending = "";
                 root.lastError = modelData.name + ": " + ({
                         [ConnectionFailReason.NoSecrets]: I18n.t("неверный пароль", "wrong password"),
@@ -107,7 +110,7 @@ Singleton {
                     }[reason] || I18n.t("ошибка подключения", "connection error"));
             }
             function onConnectedChanged() {
-                if (modelData.connected && root.pending === modelData.name)
+                if (modelData && modelData.connected && root.pending === modelData.name)
                     root.pending = "";
             }
         }

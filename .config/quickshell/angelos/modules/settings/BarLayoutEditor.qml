@@ -27,8 +27,9 @@ Item {
             "label": I18n.t("Скрыто", "Hidden")
         }
     ]
+    // «Ещё» is not a widget to drag: it appears by itself where the first folded one stood
     function listFor(col) {
-        return col === "hidden" ? BarLayout.hidden : BarLayout.effective[col];
+        return col === "hidden" ? BarLayout.hidden : BarLayout.effective[col].filter(id => id !== "more");
     }
 
     property string dragId: ""
