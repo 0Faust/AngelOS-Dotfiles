@@ -50,7 +50,32 @@ Singleton {
     property bool serviceActive: false
     property string lastError: ""
     property string pending: ""          // name of the network being connected
+    // Scan-proof Wi-Fi password dialog state: {ssid, network, security, error}
+    property var passwordPrompt: null
     signal passwordNeeded(var network)
+
+    function askPassword(n, errText) {
+        if (!n || !n.name)
+            return;
+        passwordPrompt = {
+            "ssid": n.name,
+            "network": n,
+            "security": n.security,
+            "error": errText || ""
+        };
+    }
+    function cancelPassword() {
+        passwordPrompt = null;
+    }
+    function submitPassword(psk) {
+        if (!passwordPrompt)
+            return;
+        const ssid = passwordPrompt.ssid;
+        const target = networks.find(x => x && x.name === ssid) || passwordPrompt.network;
+        passwordPrompt = null;
+        if (target)
+            connect(target, psk);
+    }
 
     function startService() {
         Quickshell.execDetached(["pkexec", "systemctl", "enable", "--now", "NetworkManager.service"]);
@@ -109,8 +134,10 @@ Singleton {
                         [ConnectionFailReason.WifiClientFailed]: I18n.t("не удалось подключиться", "connection failed"),
                         [ConnectionFailReason.WifiClientDisconnected]: I18n.t("отключено", "disconnected")
                     }[reason] || I18n.t("ошибка подключения", "connection error"));
-                if (reason === ConnectionFailReason.NoSecrets)
+                if (reason === ConnectionFailReason.NoSecrets) {
                     root.passwordNeeded(modelData);
+                    root.askPassword(modelData, I18n.t("Неверный пароль — попробуй ещё раз", "Wrong password — try again"));
+                }
             }
             function onConnectedChanged() {
                 if (modelData && modelData.connected && root.pending === modelData.name)

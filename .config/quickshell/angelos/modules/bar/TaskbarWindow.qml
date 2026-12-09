@@ -42,12 +42,12 @@ PanelWindow {
         onTriggered: if (win.autoHide && !win.held)
             win.up = false
     }
-    // 0 = shown, 1 = tucked away below the edge
+    // 0 = shown, 1 = tucked away below the edge (smooth GPU OutQuint)
     property real tucked: autoHide && !up ? 1 : 0
     Behavior on tucked {
         NumberAnimation {
-            duration: Motion.ms(win.tucked < 0.5 ? 160 : 260)
-            easing.type: Easing.OutCubic
+            duration: Motion.ms(win.tucked < 0.5 ? 190 : 240)
+            easing.type: Easing.OutQuint
         }
     }
     // the line that stays at the edge while it hides, the pointer finds it there
@@ -58,8 +58,8 @@ PanelWindow {
     // how deep the bar is from its edge: its height across, its width upright (room for the
     // icons, the clock and the tray's arrow)
     readonly property int thick: vertical ? Theme.u * 36 : barHeight
-    // how far it has slid off its edge, towards the outside
-    readonly property real slide: Math.round(tucked * (thick - peek))
+    // how far it has slid off its edge, towards the outside (subpixel-smooth for GPU Translate)
+    readonly property real slide: tucked * (thick - peek)
 
     screen: modelData
     anchors {
@@ -78,13 +78,15 @@ PanelWindow {
     mask: Region {
         item: hot
     }
-    // what takes the pointer: the bar where it is now, at least the line left at the edge
+    // what takes the pointer: full bar when up, thin edge strip when tucked (commits Wayland
+    // input region once on state flip instead of every animation frame!)
     Item {
         id: hot
-        x: win.edge === "right" ? Math.min(box.x, win.width - win.peek) : 0
-        y: win.edge === "bottom" ? Math.min(box.y, win.height - win.peek) : 0
-        width: win.edge === "left" ? Math.max(win.peek, box.x + box.width) : win.width - x
-        height: win.edge === "top" ? Math.max(win.peek, box.y + box.height) : win.height - y
+        readonly property bool shown: !win.autoHide || win.up
+        x: win.edge === "right" ? (shown ? 0 : win.width - win.peek) : 0
+        y: win.edge === "bottom" ? (shown ? 0 : win.height - win.peek) : 0
+        width: win.edge === "left" ? (shown ? win.thick : win.peek) : win.width - x
+        height: win.edge === "top" ? (shown ? win.thick : win.peek) : win.height - y
     }
     color: "transparent"
     WlrLayershell.namespace: "angelos-bar"
@@ -115,8 +117,10 @@ PanelWindow {
         id: box
         width: win.vertical ? win.thick : parent.width
         height: win.vertical ? parent.height : win.thick
-        x: win.edge === "left" ? -win.slide : win.edge === "right" ? win.slide : 0
-        y: win.edge === "bottom" ? win.slide : win.edge === "top" ? -win.slide : 0
+        transform: Translate {
+            x: win.edge === "left" ? -win.slide : win.edge === "right" ? win.slide : 0
+            y: win.edge === "bottom" ? win.slide : win.edge === "top" ? -win.slide : 0
+        }
         color: win.hell ? "transparent" : Theme.relic ? Theme.desk : Theme.panel
         hell: win.hell
         outline: false

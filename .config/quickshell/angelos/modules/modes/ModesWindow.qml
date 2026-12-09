@@ -48,6 +48,12 @@ Scope {
                     onClicked: Modes.close()
                 }
             }
+            ParallelAnimation {
+                running: true
+                NumberAnimation { target: backdrop; property: "opacity"; from: 0; to: 1; duration: Motion.ms(140) }
+                NumberAnimation { target: sheet; property: "opacity"; from: 0; to: 1; duration: Motion.ms(150) }
+                NumberAnimation { target: sheetSlide; property: "y"; from: win.u * 10; to: 0; duration: Motion.ms(160); easing.type: Easing.OutCubic }
+            }
 
             Shortcut {
                 sequence: "Escape"
@@ -87,6 +93,9 @@ Scope {
                 prominent: Theme.relic
                 shadow: true
                 focus: true
+                transform: Translate {
+                    id: sheetSlide
+                }
 
                 Image {
                     visible: Theme.relic

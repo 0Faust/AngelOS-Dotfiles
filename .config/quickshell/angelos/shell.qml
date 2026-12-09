@@ -97,6 +97,7 @@ ShellRoot {
     PolkitDialog {}
     AskPassDialog {}
     BtAuthDialog {}
+    WifiAuthDialog {}
     SetupWizard {}
     Installer {}
     PluginHost {}

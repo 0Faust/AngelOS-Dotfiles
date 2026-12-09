@@ -69,8 +69,8 @@ PanelWindow {
         id: box
         anchors.verticalCenter: parent.verticalCenter
         x: win.shown ? Theme.u * 2 : win.implicitWidth
-        width: col.implicitWidth + inset * 2 + Theme.u * 6
-        height: col.implicitHeight + inset * 2 + Theme.u * 6
+        width: col.implicitWidth + Theme.u * 10
+        height: col.implicitHeight + Theme.u * 10
         color: Theme.panel
         shadow: Config.appearance.shadows
         Behavior on x {

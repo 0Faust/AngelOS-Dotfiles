@@ -228,9 +228,9 @@ Singleton {
         id: again
         onTriggered: proc.running = true
     }
-    // Pre-warm the screenshot overlay after the shell's first frame so Print/Mod+Shift+S opens
-    // instantly; set ANGELOS_CIRCLE_WARM=0 to revert to on-demand cold starts and 10-min idle stop.
-    readonly property bool keepWarm: Quickshell.env("ANGELOS_CIRCLE_WARM") !== "0"
+    // On-demand by default (starts on first screenshot, stops after 10 quiet minutes) to avoid
+    // holding a ~200 MB second Quickshell process all day; set ANGELOS_CIRCLE_WARM=1 to pre-warm.
+    readonly property bool keepWarm: Quickshell.env("ANGELOS_CIRCLE_WARM") === "1"
     Timer {
         interval: 3500
         running: root.keepWarm && root.socketReady && !proc.running && !root.test

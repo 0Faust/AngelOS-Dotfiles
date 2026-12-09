@@ -165,51 +165,36 @@ Item {
             onStreamFinished: root.cpuTempPath = text.trim()
         }
     }
+    // Unified monitor process (replaces 3 separate Python processes: top-procs, gpu-intel-read, gpu-stats)
     Process {
-        running: root.procActive && root.size === "l" && !root.mac
-        command: ["python3", Quickshell.shellDir + "/scripts/top-procs.py", "4", "3"]
-        stdout: SplitParser {
-            onRead: line => {
-                try {
-                    root.busiest = JSON.parse(line);
-                } catch (e) {}
-            }
-        }
-    }
-    Process {
+        id: sysmonProc
         running: root.procActive
-        command: ["python3", Quickshell.shellDir + "/scripts/gpu-intel-read.py"]
+        command: root.size === "l" && !root.mac ? ["python3", "-u", Quickshell.shellDir + "/scripts/sysmon-watch.py", "--procs", "--interval", "5"] : ["python3", "-u", Quickshell.shellDir + "/scripts/sysmon-watch.py", "--interval", "5"]
         stdout: SplitParser {
             onRead: line => {
+                let msg;
                 try {
-                    const sample = JSON.parse(line);
-                    root.hasIntelGpu = sample.intel === true;
-                    root.gpuCount = sample.count || 0;
-                    root.intelGpu = sample.load >= 0 ? sample.load / 100 : -1;
+                    msg = JSON.parse(line);
                 } catch (e) {
-                    root.intelGpu = -1;
+                    return;
+                }
+                if (!msg || !msg.t)
+                    return;
+                if (msg.t === "procs" && Array.isArray(msg.v)) {
+                    root.busiest = msg.v;
+                } else if (msg.t === "intel" && msg.v) {
+                    root.hasIntelGpu = msg.v.intel === true;
+                    root.gpuCount = msg.v.count || 0;
+                    root.intelGpu = msg.v.load >= 0 ? msg.v.load / 100 : -1;
+                } else if (msg.t === "gpu" && Array.isArray(msg.v) && msg.v.length >= 4 && !isNaN(msg.v[0])) {
+                    root.gpu = msg.v[0] / 100;
+                    root.gpuTemp = msg.v[1];
+                    if (msg.v[3] > 0)
+                        root.vramText = (msg.v[2] / 1024).toFixed(1) + " / " + (msg.v[3] / 1024).toFixed(0) + " " + I18n.t("ГБ", "GB");
                 }
             }
         }
         onExited: root.intelGpu = -1
-    }
-    Process {
-        id: gpuProc
-        // Primary GPU: NVIDIA via nvidia-smi, AMD via sysfs; Intel uses the separate reader above.
-        // Poll while the widget is visible, without waking a sleeping NVIDIA card.
-        running: root.procActive
-        command: ["sh", Quickshell.shellDir + "/scripts/gpu-stats.sh", "--watch", "5"]
-        stdout: SplitParser {
-            onRead: text => {
-                const v = text.split(",").map(s => parseFloat(s));
-                if (v.length >= 4 && !isNaN(v[0])) {
-                    root.gpu = v[0] / 100;
-                    root.gpuTemp = v[1];
-                    if (v[3] > 0)
-                        root.vramText = (v[2] / 1024).toFixed(1) + " / " + (v[3] / 1024).toFixed(0) + " " + I18n.t("ГБ", "GB");
-                }
-            }
-        }
     }
 
     // ---- macOS look ----

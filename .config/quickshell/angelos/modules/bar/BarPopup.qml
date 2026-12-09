@@ -57,8 +57,29 @@ PopupWindow {
                 PopupManager.close(PopupManager.active);
             PopupManager.active = root;
         }
+        if (visible && !Motion.still)
+            popAnim.restart();
         if (!visible && PopupManager.active === root)
             PopupManager.active = null;
+    }
+    ParallelAnimation {
+        id: popAnim
+        NumberAnimation {
+            target: root.mac ? macPanel : win
+            property: "opacity"
+            from: 0
+            to: 1
+            duration: Motion.ms(140)
+            easing.type: Easing.OutCubic
+        }
+        NumberAnimation {
+            target: root.mac ? macSlide : winSlide
+            property: "y"
+            from: root.above ? Theme.u * 6 : -Theme.u * 6
+            to: 0
+            duration: Motion.ms(150)
+            easing.type: Easing.OutCubic
+        }
     }
 
     BackgroundEffect.blurRegion: root.mac ? (GoldenGate.blurOn ? macBlur : null) : Config.appearance.blur ? blurRegion : null
@@ -83,6 +104,9 @@ PopupWindow {
         onCloseClicked: PopupManager.close(root)
         focus: !root.mac
         Keys.onEscapePressed: PopupManager.close(root)
+        transform: Translate {
+            id: winSlide
+        }
     }
 
     // serp-skin: where this popup stands on its screen, for the glass's wallpaper
@@ -108,6 +132,9 @@ PopupWindow {
         visible: root.mac
         x: GoldenGate.px(12)
         y: root.above ? GoldenGate.px(4) : GoldenGate.px(8)
+        transform: Translate {
+            id: macSlide
+        }
         width: root.contentWidth + root.macPad * 2
         height: root.macTitleH + root.contentHeight + root.macPad * 2
         radius: Serp.on ? Serp.radius : GoldenGate.px(14)  // serp-skin

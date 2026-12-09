@@ -187,7 +187,9 @@ CatPage {
                                             enabled: !row.busy
                                             accent: true
                                             text: I18n.t("Подключить", "Connect")
-                                            onClicked: if (Wifi.needsPassword(row.n))
+                                            onClicked: if (Wifi.needsPassword(row.n) && !row.enterprise)
+                                                Wifi.askPassword(row.net);
+                                            else if (Wifi.needsPassword(row.n))
                                                 page.expanded = row.open ? "" : row.n.name;
                                             else
                                                 Wifi.connect(row.net)
