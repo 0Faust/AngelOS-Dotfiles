@@ -675,6 +675,16 @@ case "$1" in
   skinpicker)
     # quick skin switcher overlay, as Mod+Ctrl+T opens it
     exec qs -c angelos ipc call angelos skinpicker ;;
+  modes)
+    exec qs -c angelos ipc call angelos modes ;;
+  controlcenter)
+    exec qs -c angelos ipc call angelos controlcenter ;;
+  aihub)
+    exec qs -c angelos ipc call angelos aihub ;;
+  projects)
+    exec qs -c angelos ipc call angelos projects ;;
+  themestudio)
+    exec qs -c angelos ipc call angelos themestudio ;;
   layout)
     # save/restore/list/delete Niri workspace app sessions
     shift

@@ -16,20 +16,23 @@ PxButton {
 
     // screen readers (widgets/A11y.js): what this icon is
     Accessible.name: I18n.t("Батарея", "Battery")
-    Accessible.description: Power.percent + "%" + (Power.charging ? I18n.t(", заряжается", ", charging") : "")
+    Accessible.description: Power.percent + "%" + (Power.charging ? I18n.t(", заряжается", ", charging") : "") + (root.saver ? I18n.t(", эконом (CPU ограничен)", ", power-saver (CPU throttled)") : "")
 
     property bool above: true
     readonly property bool hell: Theme.realm === "hell"
     readonly property bool low: Power.discharging && Power.percent <= Config.power.lowAt
     readonly property bool blink: Power.discharging && Power.percent <= Config.power.veryLowAt && !Motion.calm
+    readonly property bool saver: Power.profilesAvailable && Power.profile === "power-saver"
 
     compact: true
     flat: true
     icon: ""
     text: ""
     checked: pop.visible
-    implicitWidth: hearts.width + (pct.visible ? pct.implicitWidth + Theme.u * 2 : 0) + (bolt.visible ? bolt.width + Theme.u * 2 : 0) + (hpad >= 0 ? hpad : Theme.u * 6)
+    implicitWidth: hearts.width + (pct.visible ? pct.implicitWidth + Theme.u * 2 : 0) + (bolt.visible ? bolt.width + Theme.u * 2 : 0) + (saverIco.visible ? saverIco.width + Theme.u * 2 : 0) + (hpad >= 0 ? hpad : Theme.u * 6)
     onClicked: pop.toggle()
+    onMiddleClicked: if (Power.profilesAvailable)
+        Power.setProfile(root.saver ? "balanced" : "power-saver")
     onRightClicked: Power.toggleEco()
 
     Row {
@@ -54,6 +57,14 @@ PxButton {
             pixel: Math.max(1, Theme.u - 1)
             fill3: root.barInk ? Theme.hellAccent : Theme.accent3
             opacity: Power.holding ? 0.5 : 1
+        }
+        PxIcon {
+            id: saverIco
+            visible: root.saver
+            anchors.verticalCenter: parent.verticalCenter
+            name: "leaf"
+            pixel: Math.max(1, Theme.u - 1)
+            fill3: root.barInk ? Theme.hellAccent : Theme.accent2
         }
         PxText {
             id: pct
@@ -187,6 +198,27 @@ PxButton {
                     onActivated: v => Power.setProfile(v)
                 }
                 Row {
+                    visible: root.saver
+                    width: parent.width
+                    spacing: Theme.u * 3
+                    PxText {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: parent.width - quickBal.implicitWidth - Theme.u * 3
+                        wrapMode: Text.Wrap
+                        kind: "tiny"
+                        color: Theme.danger
+                        text: I18n.t("Эконом-режим ограничивает частоту CPU", "Power-saver throttles CPU frequency")
+                    }
+                    PxButton {
+                        id: quickBal
+                        anchors.verticalCenter: parent.verticalCenter
+                        compact: true
+                        accent: true
+                        text: I18n.t("Баланс", "Balanced")
+                        onClicked: Power.setProfile("balanced")
+                    }
+                }
+                Row {
                     spacing: Theme.u * 3
                     PxIcon {
                         anchors.verticalCenter: parent.verticalCenter
@@ -198,6 +230,12 @@ PxButton {
                         checked: Power.eco
                         onToggled: Power.toggleEco()
                     }
+                }
+                PxToggle {
+                    visible: Power.profilesAvailable
+                    text: I18n.t("Баланс от сети", "Balanced on AC")
+                    checked: Config.power.acBalanced
+                    onToggled: c => Config.power.acBalanced = c
                 }
                 Row {
                     visible: Laptop.limitSupported

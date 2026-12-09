@@ -34,6 +34,11 @@ import qs.modules.chalk
 import qs.modules.keysheet
 import qs.modules.wallpicker
 import qs.modules.skinpicker
+import qs.modules.modes
+import qs.modules.controlcenter
+import qs.modules.aihub
+import qs.modules.projects
+import qs.modules.themestudio
 import qs.modules.phonelink
 import qs.modules.circle
 import qs.modules.capture
@@ -117,6 +122,11 @@ ShellRoot {
     KeySheetWindow {}
     WallPickerWindow {}
     SkinPickerWindow {}
+    ModesWindow {}
+    ControlCenterWindow {}
+    AiHubWindow {}
+    ProjectsWindow {}
+    ThemeStudioWindow {}
     PhoneLinkWindow {}
     WindowCropPicker {}
     ShareSheet {}
@@ -198,6 +208,7 @@ ShellRoot {
         wakeInput.start();
         wakeDesktop.start();
         wakeBackground.start();
+        wakeMaintenance.start();
     }
     Timer {
         id: wakeInput
@@ -234,22 +245,29 @@ ShellRoot {
     }
     Timer {
         id: wakeBackground
-        interval: 1800
+        interval: 2200
+        onTriggered: {
+            InputConfig.numlock; // NumLock on login: checked once per login (scripts/numlock.py)
+            FastfetchLogo.signature; // fastfetch draws the chosen emblem (Settings → Bar → Logo)
+            PluginStudio.loaded; // make the worker available to dynamically loaded pages
+            Capture.sorting; // niri's screenshots into month folders (scripts/screenshot-sort.py)
+            Cobweb.enabled; // cobwebs on windows nobody moved for a while (Settings → Windows → Cobwebs)
+            Timelapse.on; // the day's timelapse: recording all day when on, glued at midnight (Settings → Screenshots)
+        }
+    }
+    // maintenance and periodic checks: start after the desktop and first animations settle
+    Timer {
+        id: wakeMaintenance
+        interval: 4500
         onTriggered: {
             NautilusSetup.status; // first run: Nautilus defaults + mediafix
             StrataSetup.status; // Strata (the file manager): angelOS's menu items + theme, once it is there
-            PluginStudio.loaded; // make the worker available to dynamically loaded pages
             Updates.state; // daily update check (Settings → Updates)
             AppsSync.count; // the author's new apps after an update: told once, installed only when asked
             QsVersion.state; // an outdated Quickshell: one notification per version (scripts/qs-version.sh)
             Care.rebar; // Resizable BAR off in the BIOS: one notification each time it goes off (scripts/game-doctor.py rebar)
-            InputConfig.numlock; // NumLock on login: checked once per login (scripts/numlock.py)
-            FastfetchLogo.signature; // fastfetch draws the chosen emblem (Settings → Bar → Logo)
             CommunityPlugins.entries; // the plugin catalog: a daily update check, the old store retired
-            Capture.sorting; // niri's screenshots into month folders (scripts/screenshot-sort.py)
-            Cobweb.enabled; // cobwebs on windows nobody moved for a while (Settings → Windows → Cobwebs)
             AppSleep.wanted; // programs nobody sees go to sleep (scripts/app-sleep.py)
-            Timelapse.on; // the day's timelapse: recording all day when on, glued at midnight (Settings → Screenshots)
         }
     }
     // the shell going away (`angelos restart`/stop and the unit's ExecStop use `qs kill`, a reload):

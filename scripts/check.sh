@@ -1073,6 +1073,7 @@ job files check_files
 # the Relic skin: its assets and bindings, and both palettes' contrast (tests/, no shell)
 job relic-contract py_test relic-contract relic-contract.py "Relic skin: assets, picker, palettes and shell hooks"
 job relic-contrast py_test relic-contrast relic-contrast.py "Relic skin: contrast of both palettes"
+job qml-cycles py_test qml-cycles qml-singleton-cycles.py "QML singletons: no Connections/Binding creation cycles"
 job hygiene check_hygiene
 
 while (( $(jobs -rp | wc -l) )); do wait -n 2>/dev/null || true; show_done; done

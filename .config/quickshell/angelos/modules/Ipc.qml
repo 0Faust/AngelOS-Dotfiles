@@ -616,6 +616,26 @@ IpcHandler {
             return;
         Shell.skinPickerOpen = !Shell.skinPickerOpen;
     }
+    // system modes overlay: Mod+Ctrl+P
+    function modes(): void {
+        Modes.toggle();
+    }
+    // unified control center overlay: Mod+Ctrl+C
+    function controlcenter(): void {
+        ControlCenter.toggle();
+    }
+    // AI command hub overlay: Mod+Ctrl+A
+    function aihub(): void {
+        AiHub.toggle();
+    }
+    // Niri projects & workspaces hub: Mod+Ctrl+S
+    function projects(): void {
+        ProjectsHub.toggle();
+    }
+    // Theme & Rice studio overlay: Mod+Ctrl+D
+    function themestudio(): void {
+        ThemeStudio.toggle();
+    }
     // the shortcut sheet (services/KeySheet): Mod+/ opens it to stay, again closes it
     function keysheet(): void {
         KeySheet.toggle();

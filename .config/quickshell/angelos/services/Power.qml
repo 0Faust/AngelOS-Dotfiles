@@ -182,10 +182,13 @@ Singleton {
         critical.stop();
         warner.running = false;
         _holdUntil = 0;
-        if (plugged)
+        if (plugged) {
             pluggedIn();
-        else
+            if (Config.power.acBalanced && profilesAvailable && profile === "power-saver" && !eco)
+                setProfile("balanced");
+        } else {
             unplugged();
+        }
         Laptop.refreshBattery();
     }
 

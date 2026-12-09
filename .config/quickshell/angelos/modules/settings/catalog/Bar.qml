@@ -262,6 +262,31 @@ CatPage {
             checked: Config.bar.groupMore
             onToggled: c => Config.bar.groupMore = c
         }
+        CatCustom {
+            present: Config.bar.groupMore
+            label: I18n.t("Значки внутри «Ещё»", "Icons inside «More»")
+            hint: I18n.t("отмеченные прячутся за кнопку «Ещё», если на панели их 2 или больше", "Checked icons fold behind «More» when 2 or more are on the bar")
+            CatBox {
+                Flow {
+                    width: parent.width
+                    spacing: Theme.u * 4
+                    Repeater {
+                        model: ["wired", "wifi", "bluetooth", "peripherals", "eq", "awake", "winmode", "media", "layout", "tray"].concat(BarLayout.pluginIds.filter(id => !BarLayout.aiGrouped || !BarLayout.isAiPlugin(Plugins.byId(id.slice(7)))))
+                        PxCheck {
+                            required property string modelData
+                            text: BarLayout.info(modelData).label
+                            checked: (Config.bar.moreIds || []).includes(modelData)
+                            onToggled: c => {
+                                const list = (Config.bar.moreIds || []).filter(x => x !== modelData);
+                                if (c)
+                                    list.push(modelData);
+                                Config.bar.moreIds = list;
+                            }
+                        }
+                    }
+                }
+            }
+        }
         CatToggle {
             label: I18n.t("Группировать нейросети", "Group AI plugins")
             hint: I18n.t("объединить виджеты ИИ (OpenCode, Codex, Claude…) на панели в одну компактную вкладку", "Combine AI bar widgets (OpenCode, Codex, Claude…) into one compact tab")
