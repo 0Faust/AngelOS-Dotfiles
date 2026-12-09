@@ -97,7 +97,7 @@ PanelWindow {
         key: "taskbar"
     }
 
-    BackgroundEffect.blurRegion: Config.appearance.blur ? blurRegion : null
+    BackgroundEffect.blurRegion: Config.appearance.blur && (!win.autoHide || win.up) ? blurRegion : null
     Region {
         id: blurRegion
         item: box
