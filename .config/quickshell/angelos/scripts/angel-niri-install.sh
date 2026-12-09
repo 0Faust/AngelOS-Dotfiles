@@ -147,8 +147,10 @@ install_it() {
     rm -rf -- "$dir"
     if [[ "${ANGEL_NIRI_BUILD:-0}" == 1 ]] || ! download "$dir" || ! works "$dir/niri"; then
       rm -rf -- "$dir"
-      build "$dir" && works "$dir/niri" ||
-        { rm -rf -- "$dir"; fail "$(_ 'angel-niri could not be downloaded or built; angelOS stays on the niri package' 'angel-niri не скачался и не собрался; angelOS остаётся на niri из пакета')"; }
+      if ! build "$dir" || ! works "$dir/niri"; then
+        rm -rf -- "$dir"
+        fail "$(_ 'angel-niri could not be downloaded or built; angelOS stays on the niri package' 'angel-niri не скачался и не собрался; angelOS остаётся на niri из пакета')"
+      fi
     fi
   fi
   use "$dir/niri"

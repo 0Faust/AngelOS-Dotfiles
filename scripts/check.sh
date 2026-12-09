@@ -996,6 +996,17 @@ check_hygiene() {
       pass "packages/$list: one clean package name per line"
     fi
   done
+
+  # Repo bloat guard: generated caches, backups, and bytecode must never be tracked.
+  if git -C "$ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    git -C "$ROOT" ls-files | grep -E '^(graphify-out/|\.freebuff/)|(^|/)__pycache__/|\.(bak\.|angelos-orig$|orig$|pyc$)' >"$WORK/bloat" || true
+    if [[ -s "$WORK/bloat" ]]; then
+      head -20 "$WORK/bloat"
+      fail "tracked bloat/backup files found in git index (check .gitignore)"
+    else
+      pass "no tracked bloat or backup files"
+    fi
+  fi
 }
 
 # ── Run ──────────────────────────────────────────────────────────────────────

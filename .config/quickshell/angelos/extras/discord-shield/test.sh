@@ -42,7 +42,7 @@ cp "$(command -v pactl)" "$T/bin/discord"
 "$T/bin/discord" subscribe > "$T/discord.events" 2>&1 & P5=$!
 sleep 0.8
 echo "discord sees before:"; "$T/bin/discord" list sink-inputs | grep -E "node.name|application.name" | sed "s/^/   /"
-PL=(); for i in $(seq 30); do paplay -d mix_in "$T/beep.wav" & PL+=($!); sleep 0.07; done; wait "${PL[@]}"
+PL=(); for _ in $(seq 30); do paplay -d mix_in "$T/beep.wav" & PL+=($!); sleep 0.07; done; wait "${PL[@]}"
 sleep 1
 echo "others see: $(pactl list sink-inputs | grep -c 'Sink Input') now (paplay done)"
 NEW=$(grep -c "'new' on sink-input" "$T/discord.events"); RM=$(grep -c "'remove' on sink-input" "$T/discord.events")

@@ -131,6 +131,12 @@ Singleton {
         if (Shell.locked || Shell.setupLocked)
             return;
         screenName = screen || Niri.focusedOutput || "";
+        // Auto-select current wallpaper without flashing preview so inspector & arrow keys start here
+        const cur = current;
+        if (cur) {
+            selected = SceneMaker.pictureOf(cur);
+            effect = SceneMaker.effectOf(cur);
+        }
         open = true;
         Achievements.note("explore", "wallpicker");
     }
@@ -194,6 +200,16 @@ Singleton {
     function applySelected() {
         if (selectedPath)
             apply(selectedPath);
+    }
+    function pickRandom(pool) {
+        const list = (pool && pool.length) ? pool : Wallpapers.heads.filter(p => !SceneMaker.originOf(p));
+        if (!list.length)
+            return -1;
+        const curPic = selected;
+        const candidates = list.length > 1 ? list.filter(p => SceneMaker.pictureOf(p) !== curPic) : list;
+        const chosen = candidates[Math.floor(Math.random() * candidates.length)];
+        select(chosen);
+        return list.indexOf(chosen);
     }
     // the cards a pick was made from, newest first (scenes stand as their picture)
     readonly property var recent: (Config.wallpaper.recent || []).filter(p => Wallpapers.heads.includes(SceneMaker.pictureOf(p)) || !!Wallpapers.sceneOf(p))

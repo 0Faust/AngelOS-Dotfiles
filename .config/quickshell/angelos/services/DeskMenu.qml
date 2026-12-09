@@ -207,6 +207,12 @@ Singleton {
                 "icon": "gear",
                 "on": ["desktop", "ring"]
             },
+            "controlcenter": {
+                "label": I18n.t("Центр управления", "Control Center"),
+                "short": I18n.t("Центр", "Control"),
+                "icon": "sliders",
+                "on": ["desktop", "panel", "ring"]
+            },
             "launcher": {
                 "label": I18n.t("Выполнить…", "Run…"),
                 "icon": "search",
@@ -400,10 +406,10 @@ Singleton {
     readonly property var defaults: ({
             "desktop": {
                 "quick": ["clipboard", "screenshot", "terminal", "nextWallpaper"],
-                "items": ["addWidget", "note", "wallpaperPick", "displaySettings", "personalize"]
+                "items": ["controlcenter", "addWidget", "note", "wallpaperPick", "displaySettings", "personalize"]
             },
             "panel": {
-                "quick": ["monitor", "showDesktop", "barSettings"],
+                "quick": ["controlcenter", "monitor", "showDesktop", "barSettings"],
                 "items": ["autoHide", "barContents"]
             },
             "task": {
@@ -980,6 +986,8 @@ Singleton {
             return WallPicker.show(screen);
         case "settings":
             return Shell.openSettings();
+        case "controlcenter":
+            return Qt.callLater(() => ControlCenter.toggle());
         case "displaySettings":
             return Shell.openSettings("display");
         case "personalize":

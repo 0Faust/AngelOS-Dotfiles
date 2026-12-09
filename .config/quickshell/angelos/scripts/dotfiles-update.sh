@@ -84,7 +84,14 @@ own_commits() {
   local seen=() c log
   log="$(git rev-parse --git-path "logs/$(git rev-parse --symbolic-full-name '@{u}' 2>/dev/null)")"
   # both columns: a forced update's entry holds the value it replaced
-  for c in $(cut -d' ' -f1,2 "$log" 2>/dev/null); do git cat-file -e "$c^{commit}" 2>/dev/null && seen+=("^$c"); done
+  local c1 c2
+  if [[ -r "$log" ]]; then
+    while IFS=' ' read -r c1 c2 _; do
+      for c in "$c1" "$c2"; do
+        [[ -n "$c" ]] && git cat-file -e "$c^{commit}" 2>/dev/null && seen+=("^$c")
+      done
+    done <"$log"
+  fi
   git rev-list --count HEAD "^@{u}" "${seen[@]}" 2>/dev/null || echo 0
 }
 
@@ -157,6 +164,7 @@ system_upgrade() {
   log="$(mktemp)"
   code=0
   if ((stale_lock)); then
+    # shellcheck disable=SC2016
     "${root[@]}" sh -c 'rm -f "$1" && exec pacman -Syu --noconfirm --color never' sh "$PACMAN_DB/db.lck" </dev/null 2>&1 | tee "$log" || code="${PIPESTATUS[0]}"
   else
     "${root[@]}" pacman -Syu --noconfirm --color never </dev/null 2>&1 | tee "$log" || code="${PIPESTATUS[0]}"

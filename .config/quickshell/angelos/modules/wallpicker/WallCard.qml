@@ -19,6 +19,8 @@ Item {
     readonly property bool picked: WallPicker.selected !== "" && WallPicker.selected === picture
     readonly property bool up: SceneMaker.pictureOf(WallPicker.current) === picture || Wallpapers.sameSet(WallPicker.current, picture)
     readonly property bool fav: WallPicker.isFav(picture)
+    readonly property var palette: Wallpapers.paletteOf(picture)
+    readonly property string swatch: palette && palette.length ? palette[0] : ""
     readonly property int u: Theme.u
     height: Math.round(width * 9 / 16)
 
@@ -68,7 +70,7 @@ Item {
             readonly property string marks: Wallpapers.sceneOf(card.picture) ? I18n.t("сцена", "scene") : card.modelData !== card.picture ? words[card.effect] || "" : ["depth", "parallax", "spatial"].filter(m => !!card.made[m]).map(m => words[m]).join(" · ")
             visible: marks !== ""
             anchors.left: parent.left
-            anchors.bottom: parent.bottom
+            anchors.bottom: captionBar.visible ? captionBar.top : parent.bottom
             anchors.margins: card.u * 2
             width: Math.min(markText.implicitWidth + card.u * 3, parent.width - card.u * 4)
             height: markText.implicitHeight + card.u
@@ -81,6 +83,40 @@ Item {
                 elide: Text.ElideRight
                 kind: "tiny"
                 text: markBox.marks
+            }
+        }
+        // sleek bottom filename + dominant swatch bar on hover or when selected
+        Rectangle {
+            id: captionBar
+            visible: card.picked || mouse.containsMouse
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            anchors.margins: 1
+            height: card.u * 9
+            color: Qt.alpha(Theme.desk, 0.84)
+            Row {
+                anchors.fill: parent
+                anchors.leftMargin: card.u * 2
+                anchors.rightMargin: card.u * 2
+                spacing: card.u * 2
+                Rectangle {
+                    visible: card.swatch !== ""
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: card.u * 4
+                    height: card.u * 4
+                    color: card.swatch || "transparent"
+                    border.width: 1
+                    border.color: Theme.edge
+                }
+                PxText {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: parent.width - (card.swatch !== "" ? card.u * 6 : 0)
+                    elide: Text.ElideRight
+                    kind: "tiny"
+                    color: card.picked ? (Theme.relic ? Theme.relicGoldBright : Theme.accent) : Theme.text
+                    text: Wallpapers.wallName(card.picture)
+                }
             }
         }
     }

@@ -18,13 +18,22 @@ Scope {
             id: win
             readonly property int u: Theme.u
             readonly property bool typing: mineFilter.input.activeFocus || whQuery.input.activeFocus || ghRepo.input.activeFocus
+            property bool peekMode: false
+            readonly property int selectedIndex: WallPicker.selected ? mine.list.findIndex(p => SceneMaker.pictureOf(p) === WallPicker.selected) : -1
             function stepMine(delta) {
                 if (WallPicker.tab !== "mine" || !mine.list.length)
                     return;
-                const cur = WallPicker.selected ? mine.list.findIndex(p => SceneMaker.pictureOf(p) === WallPicker.selected) : -1;
+                const cur = win.selectedIndex;
                 const next = cur < 0 ? 0 : Math.max(0, Math.min(mine.list.length - 1, cur + delta));
                 WallPicker.select(mine.list[next]);
                 mineGrid.positionViewAtIndex(next, GridView.Contain);
+            }
+            function pickRandomMine() {
+                if (!mine.list.length)
+                    return;
+                const idx = WallPicker.pickRandom(mine.list);
+                if (idx >= 0)
+                    mineGrid.positionViewAtIndex(idx, GridView.Contain);
             }
             screen: Shell.screenByName(WallPicker.screenName) || Shell.focusedScreen
             anchors {
@@ -46,7 +55,42 @@ Scope {
             }
             Shortcut {
                 sequence: "Escape"
-                onActivated: WallPicker.close()
+                onActivated: {
+                    if (win.typing) {
+                        sheet.forceActiveFocus();
+                    } else if (win.peekMode) {
+                        win.peekMode = false;
+                    } else {
+                        WallPicker.close();
+                    }
+                }
+            }
+            Shortcut {
+                sequence: "Space"
+                enabled: !win.typing && WallPicker.tab === "mine"
+                onActivated: {
+                    win.peekMode = !win.peekMode;
+                    if (win.peekMode && !WallPicker.selected && mine.list.length)
+                        WallPicker.select(mine.list[0]);
+                }
+            }
+            Shortcut {
+                sequence: "/"
+                enabled: !win.typing
+                onActivated: {
+                    win.peekMode = false;
+                    if (WallPicker.tab === "mine")
+                        mineFilter.input.forceActiveFocus();
+                    else if (WallPicker.source === "wallhaven")
+                        whQuery.input.forceActiveFocus();
+                    else if (WallPicker.source === "github")
+                        ghRepo.input.forceActiveFocus();
+                }
+            }
+            Shortcut {
+                sequence: "R"
+                enabled: !win.typing && WallPicker.tab === "mine"
+                onActivated: win.pickRandomMine()
             }
             Shortcut {
                 sequences: ["Return", "Enter"]
@@ -94,6 +138,7 @@ Scope {
 
             PxBox {
                 id: sheet
+                visible: !win.peekMode
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.bottom: parent.bottom
                 anchors.bottomMargin: win.u * 6 + (BarLayout.edge === "bottom" ? Theme.barHeight : 0)
@@ -161,9 +206,25 @@ Scope {
                     spacing: win.u * 2
                     PxButton {
                         compact: true
+                        visible: WallPicker.tab === "mine"
+                        icon: "maximize"
+                        text: I18n.t("Обзор", "Preview")
+                        onClicked: {
+                            win.peekMode = true;
+                            if (!WallPicker.selected && mine.list.length)
+                                WallPicker.select(mine.list[0]);
+                        }
+                    }
+                    PxButton {
+                        compact: true
                         icon: "sparkle"
                         text: I18n.t("Случайные", "Random")
-                        onClicked: Wallpapers.random(WallPicker.target === "all" ? "" : WallPicker.screenName)
+                        onClicked: {
+                            if (WallPicker.tab === "mine")
+                                win.pickRandomMine();
+                            else
+                                Wallpapers.random(WallPicker.target === "all" ? "" : WallPicker.screenName);
+                        }
                     }
                     // the windows aside for a look at the whole picture (angel-niri: they part to the edges)
                     PxButton {
@@ -202,6 +263,7 @@ Scope {
                     property string folder: ""
                     property string filter: ""
                     property bool favOnly: false
+                    property bool favFirst: true
                     property string colorFilter: ""
                     readonly property var colorBuckets: [
                         { "id": "", "label": I18n.t("Все", "All"), "hex": "" },
@@ -213,7 +275,19 @@ Scope {
                         { "id": "dark", "label": I18n.t("Тёмный", "Dark"), "hex": "#4e5260" }
                     ]
                     // a scene the networks made is its picture's effect: not a card of its own
-                    readonly property var list: Wallpapers.heads.filter(p => !SceneMaker.originOf(p) && (!favOnly || WallPicker.isFav(p)) && (!colorFilter || Wallpapers.colorOf(p) === colorFilter) && (!folder || p.slice(0, p.lastIndexOf("/")) === folder) && (!filter || p.toLowerCase().includes(filter.toLowerCase())))
+                    readonly property var list: {
+                        const filtered = Wallpapers.heads.filter(p => !SceneMaker.originOf(p) && (!favOnly || WallPicker.isFav(p)) && (!colorFilter || Wallpapers.colorOf(p) === colorFilter) && (!folder || p.slice(0, p.lastIndexOf("/")) === folder) && (!filter || p.toLowerCase().includes(filter.toLowerCase())));
+                        if (!favFirst)
+                            return filtered;
+                        const favs = [], rest = [];
+                        for (const p of filtered) {
+                            if (WallPicker.isFav(p))
+                                favs.push(p);
+                            else
+                                rest.push(p);
+                        }
+                        return favs.concat(rest);
+                    }
                     readonly property var folders: {
                         const set = {};
                         for (const p of Wallpapers.heads)
@@ -225,9 +299,11 @@ Scope {
                     readonly property int cell: Math.floor(width / cols)
                     Row {
                         id: mineBar
+                        width: parent.width
+                        clip: true
                         spacing: win.u * 2
                         PxCombo {
-                            width: win.u * 100
+                            width: win.u * 86
                             model: [
                                 {
                                     "label": I18n.t("все папки", "All folders"),
@@ -242,9 +318,9 @@ Scope {
                         }
                         PxField {
                             id: mineFilter
-                            width: win.u * 70
+                            width: win.u * 66
                             icon: "search"
-                            placeholder: I18n.t("Имя файла", "File name")
+                            placeholder: I18n.t("Поиск (/ )", "Search (/)")
                             onEdited: mine.filter = text
                         }
                         PxButton {
@@ -253,11 +329,11 @@ Scope {
                             text: "★ " + I18n.t("Избранные", "Favorites") + (WallPicker.favorites.length > 0 ? " (" + WallPicker.favorites.length + ")" : "")
                             onClicked: mine.favOnly = !mine.favOnly
                         }
-                        PxText {
-                            anchors.verticalCenter: parent.verticalCenter
-                            kind: "tiny"
-                            dim: true
-                            text: I18n.t("←→ выбрать · F ★ · ⏎ поставить", "←→ pick · F ★ · ⏎ apply")
+                        PxButton {
+                            compact: true
+                            checked: mine.favFirst
+                            text: I18n.t("★ сверху", "★ first")
+                            onClicked: mine.favFirst = !mine.favFirst
                         }
                     }
                     Row {
@@ -317,13 +393,18 @@ Scope {
                         id: mineGrid
                         anchors.top: colorBar.bottom
                         anchors.topMargin: win.u * 2
-                        anchors.bottom: parent.bottom
+                        anchors.bottom: mineFoot.top
+                        anchors.bottomMargin: win.u * 2
                         width: parent.width
                         clip: true
                         cellWidth: mine.cell
                         cellHeight: Math.round(mine.cell * 9 / 16)
                         cacheBuffer: cellHeight * 2
                         boundsBehavior: Flickable.StopAtBounds
+                        Component.onCompleted: Qt.callLater(() => {
+                            if (win.selectedIndex >= 0)
+                                mineGrid.positionViewAtIndex(win.selectedIndex, GridView.Center);
+                        })
                         readonly property bool showRecent: WallPicker.recent.length > 0 && !mine.filter && !mine.folder && !mine.favOnly && !mine.colorFilter
                         model: mine.list
                         header: Column {
@@ -361,7 +442,31 @@ Scope {
                         }
                         WheelHandler {
                             acceptedDevices: PointerDevice.AllDevices
-                            onWheel: e => mineGrid.contentY = Math.max(mineGrid.originY, Math.min(mineGrid.originY + mineGrid.contentHeight - mineGrid.height, mineGrid.contentY - e.angleDelta.y))
+                            onWheel: e => mineGrid.contentY = Math.max(mineGrid.originY, Math.min(mineGrid.originY + Math.max(0, mineGrid.contentHeight - mineGrid.height), mineGrid.contentY - e.angleDelta.y))
+                        }
+                    }
+                    Item {
+                        id: mineFoot
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.bottom: parent.bottom
+                        height: win.u * 8
+                        PxText {
+                            anchors.left: parent.left
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: parent.width - mineCount.implicitWidth - win.u * 4
+                            elide: Text.ElideRight
+                            kind: "tiny"
+                            dim: true
+                            text: I18n.t("←→ выбор · Space обзор · / поиск · R случ. · F ★ · ⏎ поставить", "←→ pick · Space preview · / search · R random · F ★ · ⏎ apply")
+                        }
+                        PxText {
+                            id: mineCount
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            kind: "tiny"
+                            dim: true
+                            text: (win.selectedIndex >= 0 ? (win.selectedIndex + 1) + " / " : "") + mine.list.length
                         }
                     }
                     PxText {
@@ -406,11 +511,29 @@ Scope {
                             id: panelCol
                             width: parent.width
                             spacing: win.u * 3
-                        PxText {
+                        Item {
                             width: parent.width
-                            elide: Text.ElideMiddle
-                            font.bold: true
-                            text: Wallpapers.wallName(panel.pic)
+                            height: Math.max(picNameTxt.implicitHeight, picFavBtn.implicitHeight)
+                            PxText {
+                                id: picNameTxt
+                                anchors.left: parent.left
+                                anchors.right: picFavBtn.left
+                                anchors.rightMargin: win.u * 2
+                                anchors.verticalCenter: parent.verticalCenter
+                                elide: Text.ElideMiddle
+                                font.bold: true
+                                text: Wallpapers.wallName(panel.pic)
+                            }
+                            PxButton {
+                                id: picFavBtn
+                                anchors.right: parent.right
+                                anchors.verticalCenter: parent.verticalCenter
+                                compact: true
+                                kind: "tiny"
+                                checked: WallPicker.isFav(panel.pic)
+                                text: WallPicker.isFav(panel.pic) ? "★" : "☆"
+                                onClicked: WallPicker.toggleFav(panel.pic)
+                            }
                         }
                         Image {
                             width: parent.width
@@ -471,6 +594,29 @@ Scope {
                             text: I18n.t("Переделать", "Make again")
                             enabled: !SceneMaker.busy
                             onClicked: WallPicker.remake()
+                        }
+                        PxText {
+                            kind: "tiny"
+                            dim: true
+                            text: I18n.t("Переход", "Transition")
+                        }
+                        PxCombo {
+                            width: parent.width
+                            model: Wallpapers.transitions.map(s => ({
+                                        "label": s.label,
+                                        "value": s.id
+                                    })).concat([
+                                    {
+                                        "label": I18n.t("Случайный", "Random"),
+                                        "value": "random"
+                                    },
+                                    {
+                                        "label": I18n.t("Нет", "None"),
+                                        "value": "none"
+                                    }
+                                ])
+                            currentValue: Config.wallpaper.transition
+                            onActivated: v => Config.wallpaper.transition = v
                         }
                         PxText {
                             kind: "tiny"
@@ -791,7 +937,7 @@ Scope {
                         }
                         WheelHandler {
                             acceptedDevices: PointerDevice.AllDevices
-                            onWheel: e => findGrid.contentY = Math.max(0, Math.min(findGrid.contentHeight - findGrid.height, findGrid.contentY - e.angleDelta.y))
+                            onWheel: e => findGrid.contentY = Math.max(0, Math.min(Math.max(0, findGrid.contentHeight - findGrid.height), findGrid.contentY - e.angleDelta.y))
                         }
                     }
                     PxText {
@@ -803,11 +949,79 @@ Scope {
                     }
                 }
             }
+            // full-screen live preview pill (Space): inspect the whole wallpaper while stepping with ←/→
+            PxBox {
+                id: peekPill
+                visible: win.peekMode
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: win.u * 6 + (BarLayout.edge === "bottom" ? Theme.barHeight : 0)
+                width: Math.min(parent.width - win.u * 12, peekRow.implicitWidth + win.u * 8)
+                height: peekRow.implicitHeight + win.u * 6
+                prominent: Theme.relic
+                shadow: true
+                MouseArea {
+                    anchors.fill: parent
+                }
+                Row {
+                    id: peekRow
+                    anchors.centerIn: parent
+                    spacing: win.u * 2
+                    PxButton {
+                        compact: true
+                        icon: "arrowLeft"
+                        onClicked: win.stepMine(-1)
+                    }
+                    PxText {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: Math.min(implicitWidth, win.u * 120)
+                        elide: Text.ElideMiddle
+                        font.bold: true
+                        text: WallPicker.selected ? Wallpapers.wallName(WallPicker.selected) : I18n.t("Обои", "Wallpaper")
+                    }
+                    PxText {
+                        anchors.verticalCenter: parent.verticalCenter
+                        kind: "tiny"
+                        dim: true
+                        text: win.selectedIndex >= 0 ? ((win.selectedIndex + 1) + "/" + mine.list.length) : ""
+                    }
+                    PxButton {
+                        compact: true
+                        icon: "arrowRight"
+                        onClicked: win.stepMine(1)
+                    }
+                    PxButton {
+                        compact: true
+                        icon: "sparkle"
+                        onClicked: win.pickRandomMine()
+                    }
+                    PxButton {
+                        compact: true
+                        checked: WallPicker.selected !== "" && WallPicker.isFav(WallPicker.selected)
+                        text: WallPicker.selected !== "" && WallPicker.isFav(WallPicker.selected) ? "★" : "☆"
+                        onClicked: if (WallPicker.selected)
+                            WallPicker.toggleFav(WallPicker.selected)
+                    }
+                    PxButton {
+                        compact: true
+                        accent: true
+                        icon: "check"
+                        text: I18n.t("Поставить", "Apply") + " ⏎"
+                        enabled: !!WallPicker.selectedPath
+                        onClicked: WallPicker.applySelected()
+                    }
+                    PxButton {
+                        compact: true
+                        text: I18n.t("Сетка", "Grid")
+                        onClicked: win.peekMode = false
+                    }
+                }
+            }
             // the networks at work (services/SceneMaker): a line along the bottom of the sheet
             PxBox {
                 visible: SceneMaker.busy || SceneMaker.error !== ""
-                anchors.horizontalCenter: sheet.horizontalCenter
-                anchors.bottom: sheet.top
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.bottom: win.peekMode ? peekPill.top : sheet.top
                 anchors.bottomMargin: win.u * 2
                 width: makerLine.implicitWidth + win.u * 8
                 height: makerLine.implicitHeight + win.u * 4

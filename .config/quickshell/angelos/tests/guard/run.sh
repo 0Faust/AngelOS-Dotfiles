@@ -81,7 +81,7 @@ for _ in $(seq 50); do [[ "$(state "${target[stopped]}")" == T ]] && break; slee
 
 # CPU ticks a process has used (the busy one is judged by what it really got: on a machine with
 # every core taken it cannot burn its tick, and the guard is right not to ask)
-ticks() { local f; f="$(sed 's/^.*) //' "/proc/$1/stat" 2>/dev/null)"; set -- $f; echo $((${12:-0} + ${13:-0})); }
+ticks() { local f=(); read -ra f <<<"$(sed 's/^.*) //' "/proc/$1/stat" 2>/dev/null)"; echo $((${f[11]:-0} + ${f[12]:-0})); }
 busy0="$(ticks "${target[busy]}")"
 for n in healthy busy spinning stuck; do watch "$n"; done
 watch stopped no

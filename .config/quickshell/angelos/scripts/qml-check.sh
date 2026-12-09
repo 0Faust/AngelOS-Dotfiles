@@ -99,6 +99,7 @@ if ! grep -q 'QMLCHECK DONE' "$OUT"; then
 fi
 # a PanelWindow file may still say "No PanelWindow backend" — not an error of the file
 awk '/QMLCHECK FAIL/{p=1} /QMLCHECK DONE/{p=0} p' "$OUT" | sed 's/^.*QMLCHECK FAIL /FAIL /; s/^ *[A-Z]* *[a-z.]*: *//'
+# shellcheck disable=SC2046
 set -- $(grep -o 'QMLCHECK DONE [0-9]* [0-9]* [0-9]*' "$OUT")
 echo "qml-check: $3 files, $4 with errors$( [ "$5" = 0 ] || echo " (+ $5 in tests/)")"
 [ "$4" = 0 ] || exit 1

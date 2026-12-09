@@ -23,7 +23,7 @@ Singleton {
     readonly property var defaults: ({
             "left": ["start", "workspaces", "tasks"],
             "center": ["runner", "lyrics"],
-            "right": ["aiGroup", "media", "tray", "layout", "wired", "wifi", "bluetooth", "battery", "peripherals", "eq", "winmode", "awake", "volume", "bell", "clock", "showdesk"]
+            "right": ["aiGroup", "media", "tray", "layout", "wired", "wifi", "bluetooth", "battery", "peripherals", "eq", "winmode", "awake", "volume", "controlcenter", "bell", "clock", "showdesk"]
         })
     readonly property var meta: ({
             "start": {
@@ -95,6 +95,11 @@ Singleton {
             "showdesk": {
                 "label": I18n.t("Показать рабочий стол", "Show the desktop"),
                 "icon": "monitor"
+            },
+            "controlcenter": {
+                "label": I18n.t("Центр управления", "Control Center"),
+                "icon": "sliders",
+                "before": "bell"
             },
             "bell": {
                 "label": I18n.t("Уведомления", "Notifications"),

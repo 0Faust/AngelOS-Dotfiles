@@ -183,6 +183,8 @@ Loader {
             return volumeC;
         case "eq":
             return eqC;
+        case "controlcenter":
+            return controlCenterC;
         case "bell":
             return bellC;
         case "awake":
@@ -262,6 +264,10 @@ Loader {
             vertical: root.vertical
             barWindow: root.bar.barWindow
         }
+    }
+    Component {
+        id: controlCenterC
+        ControlCenterButton {}
     }
     Component {
         id: aiGroupC

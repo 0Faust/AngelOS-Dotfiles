@@ -46,7 +46,7 @@ app() {
   mkdir -p "$DIR"
   # over an existing install the files are swapped, its config/ (profiles, settings) stays
   (cd "$tmp/x/qThrone" && find . -mindepth 1 -maxdepth 1 -print0) | while IFS= read -r -d '' f; do
-    rm -rf "$DIR/${f#./}" && mv "$tmp/x/qThrone/${f#./}" "$DIR/"
+    rm -rf "${DIR:?}/${f#./}" && mv "$tmp/x/qThrone/${f#./}" "$DIR/"
   done
   [[ -x "$DIR/qThrone" ]] || fail "$(_ "qThrone didn't install" 'qThrone не поставился')"
 }

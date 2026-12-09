@@ -159,16 +159,47 @@ if [[ -z "$LIST" ]]; then
 fi
 mapfile -t PICKS <<<"$LIST"
 
+AM_EXCLUDES=()
+for d in $DROPPED; do
+  AM_EXCLUDES+=(--exclude="$d/*" --exclude="$d")
+done
+
 say "новых правок: ${#PICKS[@]}"
+
+if ((DRY)); then
+  TMP="$(mktemp -d /tmp/angelos-sync-dry.XXXXXX)"
+  trap 'rm -rf "$TMP"' EXIT
+  dry_ok=0
+  dry_conflict=0
+  dry_skip=0
+  for c in "${PICKS[@]}"; do
+    C_DESC="$(upstream_log "$c")"
+    if ! git -C "$HELPER" format-patch -q -1 --no-signature --binary --stdout "$c" >"$TMP/one.patch" 2>/dev/null; then
+      printf '   ? патч       %s\n' "$C_DESC"
+      dry_conflict=$((dry_conflict + 1))
+      continue
+    fi
+    if touches_dropped_only "$TMP/one.patch"; then
+      printf '   ↷ пропуск    %s\n' "$C_DESC"
+      dry_skip=$((dry_skip + 1))
+    elif git -C "$REPO" apply --check "${AM_EXCLUDES[@]}" "$TMP/one.patch" >"$TMP/check.log" 2>&1; then
+      printf '   ✓ чисто      %s\n' "$C_DESC"
+      dry_ok=$((dry_ok + 1))
+    else
+      printf '   ✗ конфликт   %s\n' "$C_DESC"
+      sed -n 's/^error: //p' "$TMP/check.log" | head -2 | sed 's/^/                /'
+      dry_conflict=$((dry_conflict + 1))
+    fi
+  done
+  say "прогноз: чисто $dry_ok, конфликтов $dry_conflict, пропущено $dry_skip"
+  say "это --dry-run: ничего не менял"
+  exit 0
+fi
+
 for c in "${PICKS[@]}"; do
   C_DESC="$(upstream_log "$c")"
   printf '   %s\n' "$C_DESC"
 done
-
-if ((DRY)); then
-  say "это --dry-run: ничего не менял"
-  exit 0
-fi
 
 BRANCH="$(git -C "$REPO" rev-parse --abbrev-ref HEAD)"
 [[ "$BRANCH" == main ]] || die "вы на ветке $BRANCH: переключитесь на main" 3
@@ -180,10 +211,6 @@ TMP="$(mktemp -d /tmp/angelos-sync.XXXXXX)"
 trap 'rm -rf "$TMP"' EXIT
 
 BEFORE="$(git -C "$REPO" rev-parse HEAD)"
-AM_EXCLUDES=()
-for d in $DROPPED; do
-  AM_EXCLUDES+=(--exclude="$d/*" --exclude="$d")
-done
 applied=0
 skipped=0
 for c in "${PICKS[@]}"; do

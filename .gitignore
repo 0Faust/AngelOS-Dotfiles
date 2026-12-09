@@ -4,6 +4,8 @@
 *.qslog
 .qmlls.ini
 *.bak.*
+*.angelos-orig
+*.orig
 *.env
 *.key
 *.pem
