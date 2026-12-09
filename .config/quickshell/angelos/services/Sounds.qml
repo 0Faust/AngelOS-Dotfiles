@@ -558,30 +558,21 @@ Singleton {
         }
     }
 
-    // ---- USB devices plugged in / out (scripts/usb-watch.py reads udev, no root);
-    // runs only while one of the two sounds is on
+    // ---- USB devices plugged in / out (scripts/usb-watch.py via unified Daemon);
+    // plays only while one of the two sounds is on
     readonly property bool usbWanted: Config.ready && !Shell.dev && (enabled("usbIn") || enabled("usbOut"))
-    Process {
-        id: usb
-        running: root.usbWanted
-        command: ["python3", "-u", Quickshell.shellDir + "/scripts/usb-watch.py"]
-        stdout: SplitParser {
-            onRead: line => {
-                const what = line.split(" ")[0];
-                if (what === "add")
-                    root.play("usbIn");
-                else if (what === "remove")
-                    root.play("usbOut");
-            }
+    Connections {
+        target: Daemon
+        enabled: root.usbWanted
+        function onEvent(src, line) {
+            if (src !== "usb")
+                return;
+            const what = line.split(" ")[0];
+            if (what === "add")
+                root.play("usbIn");
+            else if (what === "remove")
+                root.play("usbOut");
         }
-        onExited: if (root.usbWanted && !usbRestart.running)
-            usbRestart.start()
-    }
-    Timer {
-        id: usbRestart
-        interval: 5000
-        onTriggered: if (root.usbWanted)
-            usb.running = true
     }
 
     // ---- Golden Gate: logged in (once a session: a marker in $XDG_RUNTIME_DIR, so `angelos

@@ -43,15 +43,29 @@ Item {
             pending = null;
         }
     }
-    onLeadsChanged: {
-        if (leads) {
-            writeConf();
-        } else {
-            restart.stop();
-            restart.interval = 2000;
-            proc.running = false;
-            proc.lastLine = "";
+    // Hysteresis around leads: 350ms start settle, 3s stop cooldown so quick window/workspace
+    // switches don't repeatedly kill & cold-spawn audio-tap.py + cava + pw-record.
+    property bool procWanted: false
+    Timer {
+        id: leadsGate
+        interval: root.leads ? 350 : 3000
+        onTriggered: {
+            root.procWanted = root.leads;
+            if (root.procWanted) {
+                root.writeConf();
+            } else {
+                restart.stop();
+                restart.interval = 2000;
+                proc.running = false;
+                proc.lastLine = "";
+            }
         }
+    }
+    onLeadsChanged: {
+        if (leads === procWanted)
+            leadsGate.stop();
+        else
+            leadsGate.restart();
     }
     Connections {
         target: SpectrumHub
@@ -126,15 +140,15 @@ Item {
         path: root.conf
         preload: false
         atomicWrites: true
-        onSaved: proc.running = root.leads
+        onSaved: proc.running = root.procWanted
     }
     property bool ready: false
     property string written: ""
     function writeConf() {
-        if (!ready || !leads)
+        if (!ready || !procWanted)
             return;
         proc.running = false;
-        const text = ["[general]", "bars = " + bars, "framerate = 30", "sensitivity = 70", "autosens = 1", "[input]", "method = fifo", "source = " + root.fifo, "sample_rate = 22050", "sample_bits = 16", "[output]", "method = raw", "raw_target = /dev/stdout", "data_format = ascii", "ascii_max_range = 100", "bar_delimiter = 59", "frame_delimiter = 10", "channels = mono", "[smoothing]", "noise_reduction = 60", ""].join("\n");
+        const text = ["[general]", "bars = " + bars, "framerate = 20", "sensitivity = 70", "autosens = 1", "[input]", "method = fifo", "source = " + root.fifo, "sample_rate = 22050", "sample_bits = 16", "[output]", "method = raw", "raw_target = /dev/stdout", "data_format = ascii", "ascii_max_range = 100", "bar_delimiter = 59", "frame_delimiter = 10", "channels = mono", "[smoothing]", "noise_reduction = 60", ""].join("\n");
         // the same text again (back from the lock, sleep, a fullscreen game): FileView writes
         // nothing and sends no `saved`, so cava never came back (B4) — start it right away
         if (text === written) {
@@ -147,9 +161,9 @@ Item {
     Component.onCompleted: {
         ready = true;
         count(live);
-        // the lead came before ready: writeConf skipped, start it now
-        if (leads && written === "")
-            writeConf();
+        // the lead came before ready: writeConf skipped, schedule it now
+        if (leads && !procWanted)
+            leadsGate.restart();
     }
     onBarsChanged: writeConf()
     onSourceChanged: writeConf()
@@ -184,7 +198,7 @@ Item {
         onExited: code => {
             if (code === 127) {
                 root.missing = true;
-            } else if (root.leads) {
+            } else if (root.procWanted) {
                 // a tap that ends right away (no sound server, the sink gone) is tried again
                 // later and later, up to a minute — not every 2 s for ever; a run that lasted
                 // brings the 2 s back
@@ -196,16 +210,16 @@ Item {
     Timer {
         id: restart
         interval: 2000
-        onTriggered: proc.running = root.leads
+        onTriggered: proc.running = root.procWanted
     }
-    // the watchdog: a running cava prints 30 frames a second, silence included — 6 s without
+    // the watchdog: a running cava prints 20 frames a second, silence included — 6 s without
     // one is a hang (a stuck tap, a stuck cava): start over. And whatever path forgot to
     // start it while the desk is shown, this does
     readonly property int stallMs: 6000
     Timer {
         interval: 2000
         repeat: true
-        running: root.leads && !root.missing
+        running: root.procWanted && !root.missing
         onTriggered: {
             if (proc.running && Date.now() - root.lastFrame > root.stallMs) {
                 console.warn("cava widget " + (root.widget ? root.widget.uid : "") + ": no frames for " + Math.round((Date.now() - root.lastFrame) / 1000) + " s, restarting");

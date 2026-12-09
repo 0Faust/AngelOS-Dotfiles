@@ -48,8 +48,10 @@ PxButton {
                     Wifi.scanners = Math.max(0, Wifi.scanners - 1);
                 }
                 asking = null;
+                showPsk = false;
             }
             property var asking: null           // the secured network waiting for its password
+            property bool showPsk: false
             // The reports come in bursts: a scan drops the access points one by one and adds them
             // back (19 → 1 → 18 in a few hundred milliseconds). Fed straight to a Repeater that
             // rebuilt every row on every step — the 100 % stalls and the list blinking. The list
@@ -121,6 +123,12 @@ PxButton {
                 function onNetworksChanged() {
                     settle.restart();
                 }
+                function onPasswordNeeded(network) {
+                    if (!network)
+                        return;
+                    panel.asking = network;
+                    Qt.callLater(() => psk.focusField());
+                }
             }
             // the popup is built on hover before the click: it opens with its list, at its height
             Component.onCompleted: panel.sync()
@@ -170,34 +178,66 @@ PxButton {
                     }
 
                     // password for the picked network
-                    Column {
+                    PxBox {
                         visible: !!panel.asking
                         width: parent.width
-                        spacing: Theme.u * 2
-                        PxText {
-                            width: parent.width
-                            elide: Text.ElideRight
-                            text: I18n.t("Пароль для «", "Password for “") + (panel.asking ? panel.asking.name : "") + I18n.t("»", "”")
-                        }
-                        Row {
+                        height: pskCol.implicitHeight + Theme.u * 4
+                        sunken: true
+                        edgeColor: Theme.relic ? Theme.relicGold : Theme.accent
+                        Column {
+                            id: pskCol
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.top: parent.top
+                            anchors.margins: Theme.u * 2
                             spacing: Theme.u * 2
-                            PxField {
-                                id: psk
-                                width: col.width - Theme.u * 30
-                                password: true
-                                keepFocus: true
-                                placeholder: "••••••••"
-                                onAccepted: join.clicked()
+                            PxText {
+                                width: parent.width
+                                elide: Text.ElideRight
+                                font.bold: true
+                                kind: "tiny"
+                                text: I18n.t("Пароль для «", "Password for “") + (panel.asking ? panel.asking.name : "") + I18n.t("»", "”")
                             }
-                            PxButton {
-                                id: join
-                                compact: true
-                                accent: true
-                                icon: "check"
-                                onClicked: {
-                                    Wifi.connect(panel.asking, psk.text);
-                                    psk.text = "";
-                                    panel.asking = null;
+                            Row {
+                                width: parent.width
+                                spacing: Theme.u * 2
+                                PxField {
+                                    id: psk
+                                    width: Math.max(Theme.u * 40, parent.width - pskEye.implicitWidth - join.implicitWidth - pskCancel.implicitWidth - Theme.u * 6)
+                                    password: !panel.showPsk
+                                    keepFocus: true
+                                    placeholder: "••••••••"
+                                    onAccepted: join.clicked()
+                                }
+                                PxButton {
+                                    id: pskEye
+                                    compact: true
+                                    kind: "tiny"
+                                    checked: panel.showPsk
+                                    text: panel.showPsk ? "abc" : "•••"
+                                    onClicked: panel.showPsk = !panel.showPsk
+                                }
+                                PxButton {
+                                    id: join
+                                    compact: true
+                                    accent: true
+                                    icon: "check"
+                                    onClicked: {
+                                        Wifi.connect(panel.asking, psk.text);
+                                        psk.text = "";
+                                        panel.showPsk = false;
+                                        panel.asking = null;
+                                    }
+                                }
+                                PxButton {
+                                    id: pskCancel
+                                    compact: true
+                                    icon: "close"
+                                    onClicked: {
+                                        psk.text = "";
+                                        panel.showPsk = false;
+                                        panel.asking = null;
+                                    }
                                 }
                             }
                         }

@@ -52,6 +52,14 @@ PxButton {
                 }
             }
             onLookingChanged: Bt.scan(looking)
+            Connections {
+                target: Bt
+                enabled: panel.visible
+                function onRequestChanged() {
+                    if (Bt.request && (Bt.request.kind === "pin" || Bt.request.kind === "passkey"))
+                        Qt.callLater(() => pin.focusField());
+                }
+            }
 
             Flickable {
                 anchors.fill: parent
@@ -90,47 +98,58 @@ PxButton {
                     }
 
                     // the pairing question from the agent
-                    Column {
+                    PxBox {
                         visible: !!Bt.request
                         width: parent.width
-                        spacing: Theme.u * 2
-                        readonly property var r: Bt.request || ({})
-                        PxText {
-                            width: parent.width
-                            wrapMode: Text.Wrap
-                            text: parent.r.kind === "confirm" ? I18n.t("Совпадает код на «", "Does the code on “") + parent.r.device + I18n.t("»?", "” match?") : parent.r.kind === "display" ? I18n.t("Введи код на «", "Type this code on “") + parent.r.device + "”" : parent.r.kind === "authorize" ? I18n.t("Пустить «", "Allow “") + parent.r.device + I18n.t("»?", "”?") : I18n.t("PIN для «", "PIN for “") + parent.r.device + "”"
-                        }
-                        PxText {
-                            visible: !!parent.r.passkey
-                            text: parent.r.passkey || ""
-                            kind: "big"
-                            color: Theme.accent
-                        }
-                        Row {
+                        height: reqCol.implicitHeight + Theme.u * 4
+                        sunken: true
+                        edgeColor: Theme.relic ? Theme.relicGold : Theme.accent
+                        Column {
+                            id: reqCol
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.top: parent.top
+                            anchors.margins: Theme.u * 2
                             spacing: Theme.u * 2
-                            PxField {
-                                id: pin
-                                visible: !!Bt.request && (Bt.request.kind === "pin" || Bt.request.kind === "passkey")
-                                width: Theme.u * 60
-                                keepFocus: true
-                                placeholder: "PIN"
-                                onAccepted: yes.clicked()
+                            readonly property var r: Bt.request || ({})
+                            PxText {
+                                width: parent.width
+                                wrapMode: Text.Wrap
+                                font.bold: true
+                                text: parent.r.kind === "confirm" ? I18n.t("Совпадает код на «", "Does the code on “") + parent.r.device + I18n.t("»?", "” match?") : parent.r.kind === "display" ? I18n.t("Введи код на «", "Type this code on “") + parent.r.device + "”" : parent.r.kind === "authorize" ? I18n.t("Пустить «", "Allow “") + parent.r.device + I18n.t("»?", "”?") : I18n.t("PIN для «", "PIN for “") + parent.r.device + "”"
                             }
-                            PxButton {
-                                id: yes
-                                visible: !!Bt.request && Bt.request.kind !== "display"
-                                compact: true
-                                accent: true
-                                text: I18n.t("Да", "Yes")
-                                onClicked: {
-                                    Bt.answer(true, pin.text);
-                                    pin.text = "";
+                            PxText {
+                                visible: !!parent.r.passkey
+                                text: parent.r.passkey || ""
+                                kind: "big"
+                                color: Theme.accent
+                            }
+                            Row {
+                                spacing: Theme.u * 2
+                                PxField {
+                                    id: pin
+                                    visible: !!Bt.request && (Bt.request.kind === "pin" || Bt.request.kind === "passkey")
+                                    width: Theme.u * 60
+                                    keepFocus: true
+                                    placeholder: "PIN"
+                                    onAccepted: yes.clicked()
                                 }
-                            }
-                            PxButton {
-                                compact: true
-                                text: !!Bt.request && Bt.request.kind === "display" ? "OK" : I18n.t("Нет", "No")
-                                onClicked: Bt.answer(false)
+                                PxButton {
+                                    id: yes
+                                    visible: !!Bt.request && Bt.request.kind !== "display"
+                                    compact: true
+                                    accent: true
+                                    text: I18n.t("Да", "Yes")
+                                    onClicked: {
+                                        Bt.answer(true, pin.text);
+                                        pin.text = "";
+                                    }
+                                }
+                                PxButton {
+                                    compact: true
+                                    text: !!Bt.request && Bt.request.kind === "display" ? "OK" : I18n.t("Нет", "No")
+                                    onClicked: Bt.answer(false)
+                                }
                             }
                         }
                     }

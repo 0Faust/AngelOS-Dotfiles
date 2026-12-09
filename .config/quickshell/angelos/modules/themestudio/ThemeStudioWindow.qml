@@ -274,6 +274,72 @@ Scope {
                                     onToggled: c => Config.appearance.shadows = c
                                 }
                             }
+
+                            // Extended palette sync (terminals, GTK, Qt, Java Swing)
+                            Column {
+                                width: parent.width
+                                spacing: win.u * 2
+                                Item {
+                                    width: parent.width
+                                    height: Math.max(syncTitle.implicitHeight, syncNowBtn.implicitHeight)
+                                    PxText {
+                                        id: syncTitle
+                                        anchors.left: parent.left
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        kind: "tiny"
+                                        dim: true
+                                        text: I18n.t("Синхронизация палитры", "Palette sync") + " · " + (!Config.appearance.themeApps ? I18n.t("выкл", "off") : ThemeExport.settled ? I18n.t("актуально", "synced") : I18n.t("обновление…", "syncing…"))
+                                    }
+                                    PxButton {
+                                        id: syncNowBtn
+                                        anchors.right: parent.right
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        compact: true
+                                        kind: "tiny"
+                                        icon: "refresh"
+                                        enabled: Config.appearance.themeApps
+                                        text: I18n.t("Синк", "Sync")
+                                        onClicked: ThemeExport.apply()
+                                    }
+                                }
+                                PxToggle {
+                                    text: I18n.t("Красить терминалы и приложения", "Theme terminals & apps")
+                                    checked: Config.appearance.themeApps
+                                    onToggled: c => Config.appearance.themeApps = c
+                                }
+                                Flow {
+                                    visible: Config.appearance.themeApps
+                                    width: parent.width
+                                    spacing: win.u * 2
+                                    Repeater {
+                                        model: [
+                                            { "id": "kitty", "label": "kitty" },
+                                            { "id": "foot", "label": "foot" },
+                                            { "id": "alacritty", "label": "Alacritty" },
+                                            { "id": "ghostty", "label": "Ghostty" },
+                                            { "id": "gtk3", "label": "GTK 3" },
+                                            { "id": "gtk4", "label": "GTK 4" },
+                                            { "id": "qt", "label": "Qt" },
+                                            { "id": "java-swing", "label": "Java Swing" }
+                                        ]
+                                        PxButton {
+                                            required property var modelData
+                                            readonly property bool isOn: !(Config.appearance.disabledTemplates || []).includes(modelData.id)
+                                            compact: true
+                                            kind: "tiny"
+                                            checked: isOn
+                                            text: modelData.label
+                                            onClicked: {
+                                                const cur = (Config.appearance.disabledTemplates || []).slice();
+                                                if (isOn)
+                                                    Config.appearance.disabledTemplates = cur.concat([modelData.id]);
+                                                else
+                                                    Config.appearance.disabledTemplates = cur.filter(x => x !== modelData.id);
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }

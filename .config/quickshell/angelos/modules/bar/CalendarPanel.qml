@@ -18,6 +18,13 @@ BarPopup {
 
     property date month: new Date()
     property date today: new Date()
+    property bool groupByApp: true
+    property var expandedApps: ({})
+    function toggleAppGroup(key) {
+        const m = Object.assign({}, expandedApps);
+        m[key] = !m[key];
+        expandedApps = m;
+    }
     readonly property bool isCurrentMonth: month.getMonth() === today.getMonth() && month.getFullYear() === today.getFullYear()
     onVisibleChanged: if (visible) {
         today = new Date();
@@ -157,13 +164,23 @@ BarPopup {
 
         Row {
             width: parent.width
-            spacing: Theme.u * 3
+            spacing: Theme.u * 2
             PxText {
                 anchors.verticalCenter: parent.verticalCenter
                 kind: "title"
                 color: Theme.relic ? Theme.relicGold : Theme.text
                 text: I18n.t("Уведомления", "Notifications")
-                width: parent.width - dnd.width - clear.width - Theme.u * 6
+                elide: Text.ElideRight
+                width: Math.max(0, parent.width - grpToggle.width - dnd.width - clear.width - Theme.u * 6)
+            }
+            PxButton {
+                id: grpToggle
+                anchors.verticalCenter: parent.verticalCenter
+                compact: true
+                kind: "tiny"
+                checked: root.groupByApp
+                icon: "layers"
+                onClicked: root.groupByApp = !root.groupByApp
             }
             PxToggle {
                 id: dnd
@@ -177,7 +194,10 @@ BarPopup {
                 anchors.verticalCenter: parent.verticalCenter
                 compact: true
                 icon: "trash"
-                onClicked: Notifs.clearHistory()
+                onClicked: {
+                    root.expandedApps = ({});
+                    Notifs.clearHistory();
+                }
             }
         }
 
@@ -213,7 +233,212 @@ BarPopup {
                         height: Theme.u * 20
                     }
                     Repeater {
-                        model: Notifs.history
+                        model: root.groupByApp ? Notifs.groupedHistory : []
+                        Item {
+                            id: grp
+                            required property var modelData
+                            readonly property var items: modelData.items || []
+                            readonly property bool multi: items.length > 1
+                            readonly property bool expanded: !!root.expandedApps[modelData.key]
+                            readonly property var shownItems: !multi ? items : expanded ? items : items.slice(0, 1)
+                            width: list.width
+                            height: grpCol.implicitHeight + (multi ? Theme.u * 4 : 0)
+
+                            Rectangle {
+                                visible: grp.multi
+                                anchors.fill: parent
+                                color: Theme.relic ? Qt.alpha(Theme.face, 0.55) : Qt.alpha(Theme.face, 0.45)
+                                border.width: Theme.u
+                                border.color: Theme.relic ? Qt.alpha(Theme.relicBronze, 0.65) : Theme.edge
+                            }
+
+                            Column {
+                                id: grpCol
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.top: parent.top
+                                anchors.margins: grp.multi ? Theme.u * 2 : 0
+                                spacing: Theme.u * 2
+
+                                // Group header when 2+ notifications from the same app
+                                Item {
+                                    visible: grp.multi
+                                    width: parent.width
+                                    height: Math.max(Theme.u * 11, ghRow.implicitHeight)
+                                    Rectangle {
+                                        anchors.fill: parent
+                                        color: ghMa.containsMouse ? (Theme.relic ? Theme.mix(Theme.faceAlt, Theme.relicCrimson, 0.18) : Theme.mix(Theme.face, Theme.accent, 0.14)) : "transparent"
+                                    }
+                                    MouseArea {
+                                        id: ghMa
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: root.toggleAppGroup(grp.modelData.key)
+                                    }
+                                    Row {
+                                        id: ghRow
+                                        anchors.left: parent.left
+                                        anchors.right: ghActions.left
+                                        anchors.rightMargin: Theme.u * 2
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        spacing: Theme.u * 2
+                                        AppIcon {
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            iconName: grp.modelData.icon || ""
+                                            size: Theme.u * 8
+                                        }
+                                        PxText {
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            width: Math.min(implicitWidth, Math.max(0, ghRow.width - Theme.u * 30))
+                                            elide: Text.ElideRight
+                                            font.bold: true
+                                            kind: "tiny"
+                                            color: Theme.relic ? Theme.relicGold : Theme.text
+                                            text: grp.modelData.appName
+                                        }
+                                        Rectangle {
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            width: cntTxt.implicitWidth + Theme.u * 4
+                                            height: cntTxt.implicitHeight + Theme.u
+                                            color: Theme.relic ? Theme.relicCrimson : Theme.accent
+                                            PxText {
+                                                id: cntTxt
+                                                anchors.centerIn: parent
+                                                kind: "tiny"
+                                                color: Theme.relic ? "#f4e6cf" : Theme.desk
+                                                text: String(grp.items.length)
+                                            }
+                                        }
+                                        PxText {
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            kind: "tiny"
+                                            dim: true
+                                            text: grp.expanded ? "▾" : "▸"
+                                        }
+                                    }
+                                    Row {
+                                        id: ghActions
+                                        anchors.right: parent.right
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        spacing: Theme.u * 2
+                                        PxText {
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            kind: "tiny"
+                                            dim: true
+                                            text: Qt.formatTime(new Date(grp.modelData.latestTime), "HH:mm")
+                                        }
+                                        PxButton {
+                                            compact: true
+                                            kind: "tiny"
+                                            icon: "close"
+                                            onClicked: Notifs.removeAppHistory(grp.modelData.key)
+                                        }
+                                    }
+                                }
+
+                                Repeater {
+                                    model: grp.shownItems
+                                    Item {
+                                        id: gh
+                                        required property var modelData
+                                        width: grpCol.width
+                                        height: ghCol.implicitHeight + Theme.u * 5
+                                        Rectangle {
+                                            anchors.fill: parent
+                                            color: ghm.containsMouse ? (Theme.relic ? Theme.mix(Theme.faceAlt, Theme.relicCrimson, 0.2) : Theme.mix(Theme.face, Theme.accent, 0.12)) : (!grp.multi && Theme.relic ? Qt.alpha(Theme.face, 0.55) : "transparent")
+                                            border.width: !grp.multi && Theme.relic ? Theme.u : 0
+                                            border.color: ghm.containsMouse ? Theme.relicGold : Qt.alpha(Theme.relicBronze, 0.45)
+                                        }
+                                        MouseArea {
+                                            id: ghm
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: ev => {
+                                                if (ev.button === Qt.MiddleButton)
+                                                    Notifs.removeHistory(gh.modelData.hid);
+                                                else {
+                                                    Notifs.openEntry(gh.modelData);
+                                                    root.visible = false;
+                                                }
+                                            }
+                                        }
+                                        AppIcon {
+                                            id: ghIcon
+                                            visible: !grp.multi
+                                            x: Theme.u * 2
+                                            y: Theme.u * 2
+                                            iconName: gh.modelData.icon || ""
+                                            size: Theme.u * 10
+                                        }
+                                        Column {
+                                            id: ghCol
+                                            x: grp.multi ? Theme.u * 2 : ghIcon.width + Theme.u * 5
+                                            y: Theme.u * 2
+                                            width: parent.width - x - Theme.u * 12
+                                            PxText {
+                                                width: parent.width
+                                                text: gh.modelData.summary
+                                                font.bold: true
+                                                elide: Text.ElideRight
+                                            }
+                                            PxText {
+                                                visible: gh.modelData.body !== ""
+                                                width: parent.width
+                                                text: Notifs.safeMarkup(gh.modelData.body)
+                                                textFormat: Text.StyledText
+                                                linkColor: Theme.accent2
+                                                onLinkActivated: l => Notifs.openLink(l)
+                                                wrapMode: Text.Wrap
+                                                maximumLineCount: grp.multi && !grp.expanded ? 2 : 3
+                                                elide: Text.ElideRight
+                                                dim: true
+                                            }
+                                            PxText {
+                                                text: (grp.multi ? "" : (gh.modelData.appName + " · ")) + Qt.formatTime(new Date(gh.modelData.time), "HH:mm")
+                                                kind: "tiny"
+                                                dim: true
+                                            }
+                                        }
+                                        PxButton {
+                                            visible: ghm.containsMouse
+                                            anchors.right: parent.right
+                                            anchors.top: parent.top
+                                            anchors.margins: Theme.u * 2
+                                            compact: true
+                                            kind: "tiny"
+                                            icon: "close"
+                                            onClicked: Notifs.removeHistory(gh.modelData.hid)
+                                        }
+                                    }
+                                }
+
+                                // Collapsed "+N more" strip
+                                Item {
+                                    visible: grp.multi && !grp.expanded
+                                    width: parent.width
+                                    height: moreTxt.implicitHeight + Theme.u * 2
+                                    PxText {
+                                        id: moreTxt
+                                        x: Theme.u * 2
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        kind: "tiny"
+                                        color: Theme.relic ? Theme.relicGold : Theme.accent
+                                        text: I18n.t("Ещё ", "+ ") + (grp.items.length - 1) + I18n.t(" · развернуть", " more · expand")
+                                    }
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: root.toggleAppGroup(grp.modelData.key)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Repeater {
+                        model: !root.groupByApp ? Notifs.history : []
                         Item {
                             id: h
                             required property var modelData

@@ -167,6 +167,33 @@ Singleton {
         history = history.filter(h => h.hid !== id);
         save();
     }
+    function removeAppHistory(appKey) {
+        const k = String(appKey || "");
+        history = history.filter(h => String(h.appName || "") !== k);
+        save();
+    }
+    readonly property var groupedHistory: {
+        const groups = [], byKey = ({});
+        for (const h of history) {
+            const key = String(h.appName || "");
+            let g = byKey[key];
+            if (!g) {
+                g = {
+                    "key": key,
+                    "appName": key || I18n.t("Система", "System"),
+                    "icon": h.icon || "",
+                    "latestTime": h.time || 0,
+                    "items": []
+                };
+                byKey[key] = g;
+                groups.push(g);
+            }
+            if (!g.icon && h.icon)
+                g.icon = h.icon;
+            g.items.push(h);
+        }
+        return groups;
+    }
 
     // ---- the lock screen's stack (modules/lock/LockNotifs) ----
     // a history entry's live notification while its app keeps it (hid → Notification): "Open"

@@ -50,6 +50,7 @@ Singleton {
     property bool serviceActive: false
     property string lastError: ""
     property string pending: ""          // name of the network being connected
+    signal passwordNeeded(var network)
 
     function startService() {
         Quickshell.execDetached(["pkexec", "systemctl", "enable", "--now", "NetworkManager.service"]);
@@ -108,6 +109,8 @@ Singleton {
                         [ConnectionFailReason.WifiClientFailed]: I18n.t("не удалось подключиться", "connection failed"),
                         [ConnectionFailReason.WifiClientDisconnected]: I18n.t("отключено", "disconnected")
                     }[reason] || I18n.t("ошибка подключения", "connection error"));
+                if (reason === ConnectionFailReason.NoSecrets)
+                    root.passwordNeeded(modelData);
             }
             function onConnectedChanged() {
                 if (modelData && modelData.connected && root.pending === modelData.name)

@@ -27,30 +27,8 @@ Singleton {
     }
 
     // niri's own shots (Print, screenshot-window/-screen) land loose in the screenshots folder:
-    // scripts/screenshot-sort.py moves each into its month (<shots>/2026-10 Октябрь), and on its
-    // first run tidies the per-app folders of before into months too
-    property bool sorting: false        // set by the process (read before it exists: undefined)
-    Process {
-        id: sorter
-        running: true
-        property real startedAt: 0
-        onRunningChanged: {
-            root.sorting = running;
-            if (running)
-                startedAt = Date.now();
-        }
-        command: ["python3", Quickshell.shellDir + "/scripts/screenshot-sort.py", "watch"]
-        // gone at once: each try waits twice as long, up to 5 minutes
-        onExited: {
-            sorterAgain.interval = Date.now() - startedAt < 30000 ? Math.min(sorterAgain.interval * 2, 300000) : 5000;
-            sorterAgain.restart();
-        }
-    }
-    Timer {
-        id: sorterAgain
-        interval: 2500
-        onTriggered: sorter.running = true
-    }
+    // scripts/screenshot-sort.py runs inside the unified Daemon (services/Daemon)
+    readonly property bool sorting: Daemon.running
 
     readonly property bool liveCropSupported: LiveCrops.supported
     readonly property var liveCropWindow: {

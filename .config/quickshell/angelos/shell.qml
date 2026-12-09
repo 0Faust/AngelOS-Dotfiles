@@ -96,6 +96,7 @@ ShellRoot {
     SleepFade {}
     PolkitDialog {}
     AskPassDialog {}
+    BtAuthDialog {}
     SetupWizard {}
     Installer {}
     PluginHost {}

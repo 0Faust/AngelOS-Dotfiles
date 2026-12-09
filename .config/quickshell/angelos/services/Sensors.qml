@@ -113,20 +113,29 @@ Singleton {
     // "Микрофон: Discord, OBS · Камера: chromium · Экран: Discord"
     readonly property string who: [mic.length ? I18n.t("Микрофон: ", "Microphone: ") + mic.join(", ") : "", cam.length ? I18n.t("Камера: ", "Camera: ") + cam.join(", ") : "", screen.length ? I18n.t("Экран: ", "Screen: ") + screen.join(", ") : ""].filter(x => x).join(" · ")
 
-    Process {
-        id: watch
-        running: root.wanted
-        command: ["python3", "-u", Quickshell.shellDir + "/scripts/cam-watch.py"]
-        stdout: SplitParser {
-            onRead: line => {
-                try {
-                    const l = JSON.parse(line);
-                    if (Array.isArray(l))
-                        root.camHolders = l;
-                } catch (e) {}
-            }
-        }
-        onRunningChanged: if (!running)
-            root.camHolders = []
+    function _applyCam(line) {
+        if (!line)
+            return;
+        try {
+            const l = JSON.parse(line);
+            if (Array.isArray(l))
+                root.camHolders = l;
+        } catch (e) {}
     }
+    onWantedChanged: {
+        if (!wanted)
+            camHolders = [];
+        else
+            _applyCam(Daemon.last("cam"));
+    }
+    Connections {
+        target: Daemon
+        enabled: root.wanted
+        function onEvent(src, line) {
+            if (src === "cam")
+                root._applyCam(line);
+        }
+    }
+    Component.onCompleted: if (wanted)
+        _applyCam(Daemon.last("cam"))
 }

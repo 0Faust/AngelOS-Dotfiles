@@ -288,11 +288,11 @@ Singleton {
         onLoadFailed: root.gaming = false
     }
     // Windows cover the screen (the wallpaper, spectrum and desktop widgets are not seen): the union of
-    // the windows' rectangles on the screen's active workspace is >= 95% of the screen. Recomputed once
-    // per change of Niri.windows/workspaces/screens into a name -> bool map, not per binding.
-    // Windows' opacity/blur is unknown to niri's IPC, so the terminals (usually translucent) and
-    // angelOS's own windows are not counted: better to keep the wallpaper running than to stop a seen one.
-    readonly property var _coveredMap: {
+    // the windows' rectangles on the screen's active workspace is >= 95% of the screen. Debounced (150ms)
+    // and diff-checked so window title changes or quick focus flickers never trigger cascades across
+    // all desktop widgets, LiveWall, MusicSpectrum, and Bass.
+    property var _coveredMap: ({})
+    function _recomputeCovered() {
         const res = {};
         const wins = Niri.windows;
         for (const s of screens) {
@@ -309,7 +309,6 @@ Singleton {
                     continue;
                 if (/^(kitty|foot|alacritty|org\.wezfurlong\.wezterm|com\.mitchellh\.ghostty|konsole|org\.kde\.konsole|quickshell|angelos)/i.test(String(w.app_id || "")))
                     continue;
-                // the position on the screen is known for tiles in view; a window without one only counts alone
                 const pos = l.tile_pos_in_workspace_view;
                 const x = pos ? pos[0] : 0, y = pos ? pos[1] : 0;
                 const x1 = Math.max(0, x), y1 = Math.max(0, y);
@@ -321,7 +320,6 @@ Singleton {
             }
             const total = s.width * s.height;
             let area = 0;
-            // no position: only a single such window covering the screen by size counts
             const lone = rects.filter(r => r.alone && (r.x2 - r.x1) * (r.y2 - r.y1) >= 0.95 * total);
             if (lone.length)
                 area = total;
@@ -334,7 +332,6 @@ Singleton {
                 }
                 const xs = [...xset].sort((a, b) => a - b);
                 for (let i = 0; i + 1 < xs.length; i++) {
-                    // union of the y-intervals of the rectangles spanning the strip xs[i]..xs[i+1]
                     const iv = rs.filter(r => r.x1 <= xs[i] && r.x2 >= xs[i + 1]).map(r => [r.y1, r.y2]).sort((a, b) => a[0] - b[0]);
                     let len = 0, end = -1;
                     for (const [a, b] of iv) {
@@ -348,8 +345,34 @@ Singleton {
             }
             res[s.name] = area >= 0.95 * total;
         }
-        return res;
+        const prev = _coveredMap || ({});
+        const keys = new Set(Object.keys(prev).concat(Object.keys(res)));
+        let changed = false;
+        for (const k of keys) {
+            if (!!prev[k] !== !!res[k]) {
+                changed = true;
+                break;
+            }
+        }
+        if (changed)
+            _coveredMap = res;
     }
+    Timer {
+        id: coveredDebounce
+        interval: 150
+        onTriggered: root._recomputeCovered()
+    }
+    Connections {
+        target: Niri
+        function onWindowsChanged() {
+            coveredDebounce.restart();
+        }
+        function onWorkspacesChanged() {
+            coveredDebounce.restart();
+        }
+    }
+    onScreensChanged: coveredDebounce.restart()
+    Component.onCompleted: coveredDebounce.restart()
     function coveredScreen(name) {
         return _coveredMap[name] === true;
     }

@@ -107,27 +107,33 @@ Singleton {
         finish = null;
     }
 
-    Process {
-        running: root.wanted
-        command: ["python3", Quickshell.shellDir + "/scripts/waiting.py"]
-        stdout: SplitParser {
-            onRead: line => {
-                let list;
-                try {
-                    list = JSON.parse(line);
-                } catch (e) {
-                    return;
-                }
-                if (!Array.isArray(list))
-                    return;
-                const was = root.job;
-                root.jobs = list;
-                // the wait the cat ran for is over and nothing else is left to wait for
-                if (was && !list.length)
-                    root._end(was);
-            }
+    function _applyWaiting(line) {
+        if (!line)
+            return;
+        let list;
+        try {
+            list = JSON.parse(line);
+        } catch (e) {
+            return;
+        }
+        if (!Array.isArray(list))
+            return;
+        const was = root.job;
+        root.jobs = list;
+        // the wait the cat ran for is over and nothing else is left to wait for
+        if (was && !list.length)
+            root._end(was);
+    }
+    Connections {
+        target: Daemon
+        enabled: root.wanted
+        function onEvent(src, line) {
+            if (src === "waiting")
+                root._applyWaiting(line);
         }
     }
+    Component.onCompleted: if (wanted)
+        _applyWaiting(Daemon.last("waiting"))
 
     // the processor's load 0…1 (/proc/stat every 2 s while the cat runs): it runs faster the
     // busier the build keeps the machine

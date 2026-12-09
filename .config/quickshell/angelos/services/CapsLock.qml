@@ -15,26 +15,24 @@ Singleton {
     property bool on: false
     readonly property bool wanted: Config.ready && Config.osd.caps
 
-    Process {
-        id: daemon
-        running: root.wanted
-        command: ["python3", "-u", Quickshell.shellDir + "/scripts/caps-watch.py"]
-        onRunningChanged: if (!running)
-            root.on = false
-        stdout: SplitParser {
-            onRead: line => {
-                if (line === "on" || line === "off")
-                    root.on = line === "on";
-            }
+    function _apply(line) {
+        if (line === "on" || line === "off")
+            root.on = line === "on";
+    }
+    onWantedChanged: {
+        if (!wanted)
+            on = false;
+        else
+            _apply(Daemon.last("caps"));
+    }
+    Connections {
+        target: Daemon
+        enabled: root.wanted
+        function onEvent(src, line) {
+            if (src === "caps")
+                root._apply(line);
         }
-        stderr: StdioCollector {}
-        onExited: if (root.wanted)
-            restart.start()
     }
-    Timer {
-        id: restart
-        interval: 5000
-        onTriggered: if (root.wanted)
-            daemon.running = true
-    }
+    Component.onCompleted: if (wanted)
+        _apply(Daemon.last("caps"))
 }

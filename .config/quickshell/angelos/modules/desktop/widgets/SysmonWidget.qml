@@ -29,6 +29,22 @@ Item {
     // all day, 16.10)
     property bool awake: true
     readonly property bool seen: visible && awake && !Shell.hiddenScreen(screenName)
+    // Hysteresis for helper processes: 350ms settle on start, 4s cooldown before stopping
+    // so quick fullscreen/workspace transitions never kill & cold-respawn 3 Python processes.
+    property bool procActive: false
+    Timer {
+        id: procGate
+        interval: root.seen ? 350 : 4000
+        onTriggered: root.procActive = root.seen
+    }
+    onSeenChanged: {
+        if (seen === procActive)
+            procGate.stop();
+        else
+            procGate.restart();
+    }
+    Component.onCompleted: if (seen)
+        procGate.restart()
     // the last minute (a reading every 2 s) of CPU and GPU, for L's columns
     readonly property int histLen: 30
     property var cpuHist: []
@@ -150,8 +166,8 @@ Item {
         }
     }
     Process {
-        running: root.seen && root.size === "l" && !root.mac
-        command: ["python3", Quickshell.shellDir + "/scripts/top-procs.py", "2", "3"]
+        running: root.procActive && root.size === "l" && !root.mac
+        command: ["python3", Quickshell.shellDir + "/scripts/top-procs.py", "4", "3"]
         stdout: SplitParser {
             onRead: line => {
                 try {
@@ -161,7 +177,7 @@ Item {
         }
     }
     Process {
-        running: root.seen
+        running: root.procActive
         command: ["python3", Quickshell.shellDir + "/scripts/gpu-intel-read.py"]
         stdout: SplitParser {
             onRead: line => {
@@ -181,7 +197,7 @@ Item {
         id: gpuProc
         // Primary GPU: NVIDIA via nvidia-smi, AMD via sysfs; Intel uses the separate reader above.
         // Poll while the widget is visible, without waking a sleeping NVIDIA card.
-        running: root.seen
+        running: root.procActive
         command: ["sh", Quickshell.shellDir + "/scripts/gpu-stats.sh", "--watch", "5"]
         stdout: SplitParser {
             onRead: text => {

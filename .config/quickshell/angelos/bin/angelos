@@ -685,6 +685,10 @@ case "$1" in
     exec qs -c angelos ipc call angelos projects ;;
   themestudio)
     exec qs -c angelos ipc call angelos themestudio ;;
+  doctor)
+    # fork health diagnostics: shell process, RSS, children, niri, PipeWire, power profile, logs
+    shift
+    exec python3 "$SHELL_DIR/scripts/doctor.py" "$@" ;;
   layout)
     # save/restore/list/delete Niri workspace app sessions
     shift

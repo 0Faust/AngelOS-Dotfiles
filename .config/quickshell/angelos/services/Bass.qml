@@ -192,35 +192,51 @@ Singleton {
     readonly property bool earAsked: Config.system.angelEar
     onEarAskedChanged: earGone = false
     readonly property bool earOn: earAsked && !earGone
+    // Hysteresis around wanted: 350ms start settle, 3s stop cooldown so quick window/workspace
+    // switches don't repeatedly kill & cold-spawn angel-ear / cava.
+    property bool activeWanted: false
+    Timer {
+        id: wantedGate
+        interval: root.wanted ? 350 : 3000
+        onTriggered: {
+            root.activeWanted = root.wanted;
+            if (root.activeWanted) {
+                if (!root.earOn)
+                    root.writeConf();
+            } else {
+                proc.running = false;
+                root.level = 0;
+                root.flash = 0;
+                root.dense = 0;
+                root.period = 0;
+                root.nextBeat = 0;
+                root.gaps = [];
+            }
+        }
+    }
     onEarOnChanged: {
         if (earOn)
             proc.running = false;
-        else if (wanted)
+        else if (activeWanted)
             writeConf();
     }
     Process {
-        running: root.wanted && root.earOn
+        running: root.activeWanted && root.earOn
         command: [Quickshell.env("HOME") + "/.local/bin/angel-ear"]
         stdout: SplitParser {
             onRead: line => root.earLine(line)
         }
-        onRunningChanged: if (!running && root.wanted && root.earOn)
+        onRunningChanged: if (!running && root.activeWanted && root.earOn)
             root.earGone = true
     }
     onWantedChanged: {
-        if (wanted) {
-            if (!earOn)
-                writeConf();
-        } else {
-            proc.running = false;
-            level = 0;
-            flash = 0;
-            dense = 0;
-            period = 0;
-            nextBeat = 0;
-            gaps = [];
-        }
+        if (wanted === activeWanted)
+            wantedGate.stop();
+        else
+            wantedGate.restart();
     }
+    Component.onCompleted: if (wanted)
+        wantedGate.restart()
 
     readonly property string conf: Quickshell.env("HOME") + "/.cache/angelos/cava-halo-bass.conf"
     readonly property string fifo: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/angelos-cava-halo-bass.fifo"
@@ -242,7 +258,7 @@ Singleton {
         path: root.conf
         preload: false
         atomicWrites: true
-        onSaved: proc.running = root.wanted && !root.earOn
+        onSaved: proc.running = root.activeWanted && !root.earOn
     }
     Process {
         id: proc
