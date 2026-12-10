@@ -14,13 +14,14 @@ Item {
     readonly property bool p5: settingsSkin === "p5"
     readonly property bool relic: Theme.relic && !hell && !p5
     property color color: hell ? Theme.hellFace : p5 ? Theme.p5Paper2 : Theme.face
-    property int bevel: settingsSkin === "windose" ? Math.max(1, Math.floor(Theme.u / 2)) : Theme.u
+    property int bevel: Theme.desktop10 ? 1 : settingsSkin === "windose" ? Math.max(1, Math.floor(Theme.u / 2)) : Theme.u
     property bool sunken: false
     property bool outline: true
     property int cornerStep: 0           // optional two-step pixel corners
     property bool prominent: false
     readonly property color relicFrame: prominent ? Theme.relicGold : Theme.relicBronze
-    property bool flat: !relic && (settingsSkin === "windose" || p5 || (Theme.zine && !hell))
+    // (Desktop 10: Windows 10's one flat pixel of outline, no bevel)
+    property bool flat: !relic && (settingsSkin === "windose" || p5 || (Theme.zine && !hell) || Theme.desktop10)
     property bool shadow: false
     property int shadowSize: Theme.u * 2
     property color shadowColor: Qt.alpha(Theme.shadow, Theme.shadowAlpha)

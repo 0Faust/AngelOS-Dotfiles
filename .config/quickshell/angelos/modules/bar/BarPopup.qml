@@ -22,6 +22,7 @@ PopupWindow {
     Component.onDestruction: PopupManager.unregisterPopup(root)
     property string icon: "heart"
     property bool above: false
+    property bool flatChrome: false
     property int contentWidth: Theme.u * 140
     property int contentHeight: Theme.u * 80
     default property alias content: holder.data
@@ -48,8 +49,8 @@ PopupWindow {
     grabFocus: true
     color: "transparent"
     // (the Mac popover keeps room for its shadow around the glass)
-    implicitWidth: mac ? contentWidth + macPad * 2 + GoldenGate.px(24) : contentWidth + Theme.u * 3
-    implicitHeight: mac ? macTitleH + contentHeight + macPad * 2 + GoldenGate.px(24) : win.titleHeight + contentHeight + Theme.pad * 2 + Theme.u * 8
+    implicitWidth: flatChrome ? contentWidth + Theme.fit(12) : mac ? contentWidth + macPad * 2 + GoldenGate.px(24) : contentWidth + Theme.u * 3
+    implicitHeight: flatChrome ? contentHeight + Theme.fit(12) : mac ? macTitleH + contentHeight + macPad * 2 + GoldenGate.px(24) : win.titleHeight + contentHeight + Theme.pad * 2 + Theme.u * 8
     visible: false
     onVisibleChanged: {
         if (visible && PopupManager.active !== root) {
@@ -82,7 +83,7 @@ PopupWindow {
         }
     }
 
-    BackgroundEffect.blurRegion: root.mac ? (GoldenGate.blurOn ? macBlur : null) : Config.appearance.blur ? blurRegion : null
+    BackgroundEffect.blurRegion: root.flatChrome ? null : root.mac ? (GoldenGate.blurOn ? macBlur : null) : Config.appearance.blur ? blurRegion : null
     Region {
         id: blurRegion
         item: win
@@ -95,14 +96,14 @@ PopupWindow {
 
     PxWindow {
         id: win
-        visible: !root.mac
+        visible: !root.mac && !root.flatChrome
         width: root.contentWidth
         height: root.implicitHeight - Theme.u * 3
         title: Theme.relic ? root.macTitle : root.title
         icon: root.icon
         compact: true
         onCloseClicked: PopupManager.close(root)
-        focus: !root.mac
+        focus: !root.mac && !root.flatChrome
         Keys.onEscapePressed: PopupManager.close(root)
         transform: Translate {
             id: winSlide
@@ -172,11 +173,27 @@ PopupWindow {
         }
     }
 
+    Rectangle {
+        id: flatPanel
+        visible: root.flatChrome
+        anchors.fill: parent
+        color: Theme.menuSurface
+        border.color: Theme.menuBorder
+        focus: root.flatChrome
+        Keys.onEscapePressed: PopupManager.close(root)
+
+        Item {
+            id: flatBody
+            anchors.fill: parent
+            anchors.margins: Theme.fit(6)
+        }
+    }
+
     // the content: in the pixel window's body or in the glass
     Item {
         id: holder
         readonly property string settingsSkin: root.mac ? "goldengate" : win.settingsSkin
-        parent: root.mac ? macBody : win.bodyItem
+        parent: root.flatChrome ? flatBody : root.mac ? macBody : win.bodyItem
         anchors.fill: parent
     }
 
